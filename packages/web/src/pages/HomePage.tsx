@@ -99,6 +99,54 @@ function MivaApiPullControl({ onPulled }: { onPulled: (file: FileRecord) => void
   );
 }
 
+/** One button per vendor that has a download link (set in Manage Vendors). The server fetches the file, so the link never reaches the browser. */
+function VendorDownloadControl({
+  vendors,
+  onDownloaded,
+}: {
+  vendors: { vendorKey: string; vendorLabel: string }[];
+  onDownloaded: (file: FileRecord) => void;
+}) {
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function download(vendorKey: string, vendorLabel: string) {
+    setBusyKey(vendorKey);
+    setMessage(null);
+    try {
+      const result = await api.downloadVendorFile(vendorKey);
+      setMessage(
+        result.unchangedSince
+          ? `No change: today's ${vendorLabel} file is identical to the one stored ${formatEastern(result.unchangedSince)}. That copy is selected below.`
+          : `Downloaded: ${result.file.originalFilename} for ${vendorLabel} (${result.file.rowCount ?? "?"} rows).`,
+      );
+      onDownloaded(result.file);
+    } catch (err) {
+      console.error(err);
+      setMessage(friendlyError(err, "Download failed."));
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  return (
+    <div>
+      <h4 style={{ marginTop: 0 }}>Download the latest file from the vendor's link</h4>
+      <p style={{ fontSize: 13, color: "var(--muted)", marginTop: -4 }}>
+        For vendors that give us a direct download link instead of emailing the file. Admins add links in Manage Vendors.
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {vendors.map((v) => (
+          <button key={v.vendorKey} className="charcoal" onClick={() => download(v.vendorKey, v.vendorLabel)} disabled={busyKey !== null}>
+            <Download size={16} /> {busyKey === v.vendorKey ? "Downloading..." : `Download latest ${v.vendorLabel} file`}
+          </button>
+        ))}
+      </div>
+      {message && <p style={{ fontSize: 13, marginTop: 8 }}>{message}</p>}
+    </div>
+  );
+}
+
 interface TabDef {
   key: string;
   label: string;
@@ -181,6 +229,10 @@ function VendorDataSection({
   // later needs no change here -- detection picks it up automatically once
   // it has a parser + registry entry (see vendorFileRegistry.ts).
   const state = useVendorAutoUploadControl(onChanged);
+  const [downloadable, setDownloadable] = useState<{ vendorKey: string; vendorLabel: string }[]>([]);
+  useEffect(() => {
+    api.listDownloadableVendors().then(setDownloadable).catch((err) => console.error(err));
+  }, []);
   const tabs: TabDef[] = [
     {
       key: "vendor-auto",
@@ -196,6 +248,14 @@ function VendorDataSection({
       ),
     },
   ];
+  // Upload stays the first (default) tab; the download tab only appears once at least one vendor has a link.
+  if (downloadable.length > 0) {
+    tabs.push({
+      key: "vendor-download",
+      label: "Download from link",
+      content: <VendorDownloadControl vendors={downloadable} onDownloaded={onChanged} />,
+    });
+  }
   return <TabbedCard step={step} complete={complete} title="Vendor Inventory Data" tabs={tabs} />;
 }
 
@@ -336,7 +396,7 @@ export default function HomePage() {
         pageKey="home"
         description="Update your Miva store's inventory by working through the three steps below."
         steps={[
-          "Upload the vendor's inventory file (or a file for any of the supported vendors).",
+          "Upload the vendor's inventory file (or a file for any of the supported vendors), or, for vendors with a download link, download it on the Download from link tab.",
           "Upload a Miva catalog snapshot, pull one via API, or reuse one you already pulled earlier today (e.g. for another vendor) from the dropdown below.",
           "Select both files and start reconciliation to generate a review.",
           "On the next page, review the proposed changes, approve or reject them, and generate a batch -- you'll push it to Miva from there.",

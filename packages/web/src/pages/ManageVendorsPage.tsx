@@ -147,12 +147,28 @@ function EditVendorForm({ vendor, onDone, onCancel }: { vendor: VendorConfig; on
   const [outOfStockWords, setOutOfStockWords] = useState((vendor.columnMapping?.stockTextValues?.outOfStock ?? []).join(", "));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Stored separately from the vendor record (it carries the vendor's access key), so it loads on its own.
+  const [downloadLink, setDownloadLink] = useState("");
+  const [savedDownloadLink, setSavedDownloadLink] = useState<string | null>(null);
+  useEffect(() => {
+    api
+      .listVendorDownloadLinks()
+      .then((links) => {
+        const link = links[vendor.vendorKey] ?? null;
+        setSavedDownloadLink(link);
+        setDownloadLink(link ?? "");
+      })
+      .catch((err) => console.error(err));
+  }, [vendor.vendorKey]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
+      if (downloadLink.trim() !== (savedDownloadLink ?? "")) {
+        await api.setVendorDownloadLink(vendor.vendorKey, downloadLink.trim() || null);
+      }
       await api.updateVendor(vendor.vendorKey, {
         vendorLabel,
         inStockThreshold: Number(inStockThreshold),
@@ -298,6 +314,23 @@ function EditVendorForm({ vendor, onDone, onCancel }: { vendor: VendorConfig; on
             style={{ width: "100%" }}
             required
           />
+        </label>
+        <label style={{ gridColumn: "1 / -1" }}>
+          Download link (optional)
+          <br />
+          <input
+            type="url"
+            value={downloadLink}
+            onChange={(e) => setDownloadLink(e.target.value)}
+            placeholder="https://..."
+            autoComplete="off"
+            style={{ width: "100%" }}
+          />
+          <FieldHint>
+            For vendors that give us a direct link to their current inventory file instead of emailing it. When set, a Download
+            latest file button appears on Home. Treat it like a password: it often contains the vendor's access key. Use https://
+            when the vendor supports it. Leave blank to remove.
+          </FieldHint>
         </label>
       </div>
 

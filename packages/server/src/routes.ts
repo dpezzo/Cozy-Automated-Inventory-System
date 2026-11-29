@@ -13,6 +13,12 @@ import {
 import { getRepository, type RowFilter, type FileKind, type ClearDataScope } from "./db";
 import { readStoredFile, readStoredFileText, storedFileExists } from "./storage/fileStorage";
 import { uploadFile, uploadVendorFileAutoDetect } from "./domain/uploadService";
+import {
+  downloadVendorFile,
+  listDownloadableVendors,
+  listVendorDownloadLinks,
+  setVendorDownloadLink,
+} from "./domain/vendorDownloadService";
 import { pullMivaSnapshotFromApi } from "./miva/mivaProducts";
 import { isMivaApiConfigured } from "./miva/mivaApiClient";
 import { parseMivaSnapshotCsv } from "./vendor/mivaCsv";
@@ -925,6 +931,52 @@ router.get(
   requireAdmin,
   asyncHandler(async (_req, res) => {
     res.json(await listVendorConfigs());
+  }),
+);
+
+// ---------- Vendor download links (see vendorDownloadService.ts) ----------
+
+// Deliberately NOT requireAdmin: the Home page shows a download button per
+// vendor. Returns only key + label of vendors that have a link, never the
+// link itself (it usually carries the vendor's access key).
+router.get(
+  "/vendors/downloadable",
+  asyncHandler(async (_req, res) => {
+    res.json(await listDownloadableVendors());
+  }),
+);
+
+// The links themselves: admin only.
+router.get(
+  "/vendors/download-links",
+  requireAdmin,
+  asyncHandler(async (_req, res) => {
+    res.json(await listVendorDownloadLinks());
+  }),
+);
+
+router.put(
+  "/vendors/:key/download-link",
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const url = await setVendorDownloadLink(req.params.key!, (req.body as { url?: unknown }).url ?? null, req.session.userId!);
+    res.json({ url });
+  }),
+);
+
+// Any signed-in user may trigger a download (same as uploading a file); the
+// server fetches the saved link, so the link never reaches the browser.
+router.post(
+  "/vendors/:key/download",
+  asyncHandler(async (req, res) => {
+    const confirmDuplicate = (req.body as { confirmDuplicate?: unknown }).confirmDuplicate === true;
+    const result = await downloadVendorFile(req.params.key!, req.session.userId!, confirmDuplicate);
+    const unchanged = Boolean(result.duplicateOf) && !confirmDuplicate;
+    res.status(unchanged ? 200 : 201).json({
+      file: result.file,
+      detectedVendorLabel: result.detectedVendorLabel,
+      unchangedSince: unchanged ? result.duplicateOf!.uploadedAt : null,
+    });
   }),
 );
 

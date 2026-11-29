@@ -2,6 +2,20 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-11-29 - Download a vendor's file from a direct link
+
+### Why
+K&H (via the PSUSA distributor feed) gives us a direct download link for its inventory file instead of emailing it. Downloading it by hand and re-uploading it is an extra step, and the same link is what a future scheduled download will use.
+
+### Added
+- Optional "Download link" field per vendor in Manage Vendors (edit form). Admin only. Stored in app settings, not on the vendor record, because the link usually contains the vendor's access key: it is never shown to non-admins, sent to the browser on Home, written to the activity log, or included in error messages (only the host name is logged).
+- "Download from link" tab on Home's Vendor Inventory Data card, shown once any active vendor has a link, with one "Download latest <vendor> file" button per vendor. The server fetches the file and stores it exactly like an upload, then selects it for Step 3.
+- If the downloaded file is identical to one already stored, nothing new is saved; Home says "No change" with the date of the stored copy and selects it.
+- Safety checks: an error status, a web page instead of a file (for example an expired-link or login page), an empty file, a file over 25 MB, a 60-second timeout, or a file that is detected as a different vendor's all fail with a plain message and store nothing.
+- Activity log entries: VENDOR_DOWNLOAD_LINK_SET / VENDOR_DOWNLOAD_LINK_REMOVED, VENDOR_FILE_DOWNLOADED, VENDOR_FILE_DOWNLOAD_FAILED.
+- Tests in `vendorDownload.integration.test.ts`. Checked against the real K&H download: 1,403 distributor rows, 242 K&H rows parsed, same as a manual upload.
+- Scheduled daily downloads are not part of this change; they will plug into Autopilot once its email Stage 1 has been tested.
+
 ## 2026-11-29 - Clear Data defaults to "Choose what to clear"
 
 ### Changed

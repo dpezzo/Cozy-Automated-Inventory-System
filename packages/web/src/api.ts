@@ -115,6 +115,19 @@ export const api = {
   listActiveVendorBrands: () => request<string[]>("/vendors/active-brands"),
   /** Each active vendor with its brand allowlist -- lets the Catalog show which vendor carries a product's brand. */
   listVendorBrandGroups: () => request<{ vendorKey: string; vendorLabel: string; brands: string[] }[]>("/vendors/brand-groups"),
+  /** Active vendors that have a download link (key + label only, never the link) -- the Home page's download buttons. */
+  listDownloadableVendors: () => request<{ vendorKey: string; vendorLabel: string }[]>("/vendors/downloadable"),
+  /** Admin only: every saved download link, keyed by vendorKey. */
+  listVendorDownloadLinks: () => request<Record<string, string>>("/vendors/download-links"),
+  /** Admin only: saves a vendor's download link; null or blank removes it. */
+  setVendorDownloadLink: (key: string, url: string | null) =>
+    request<{ url: string | null }>(`/vendors/${key}/download-link`, { method: "PUT", body: JSON.stringify({ url }) }),
+  /** The server fetches the vendor's file from its saved link and stores it like an upload. unchangedSince is set when the file matches one already stored (nothing new was saved). */
+  downloadVendorFile: (key: string) =>
+    request<{ file: FileRecord; detectedVendorLabel: string; unchangedSince: string | null }>(`/vendors/${key}/download`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    }),
 
   listFiles: (kind?: string) => request<FileRecord[]>(`/files${kind ? `?kind=${kind}` : ""}`),
   /** Every uploaded/pulled file across all vendor FileKinds, newest first -- what Step 3's vendor-file dropdown lists. */
