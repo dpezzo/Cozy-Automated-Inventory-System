@@ -12,6 +12,15 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-11-29",
+    items: [
+      "New Settings > Discontinued List page shows every product Olliix has told us is discontinued. Olliix's emails only cover the past 7 days, so this list is the full record.",
+      "Admins can click \"Bring back\" on an item that is returning. Runs then stop proposing No Longer Available for it when Olliix stock is low (it shows SOLD OUT instead). If Olliix later discontinues it again with a newer date, it goes back on the list by itself. \"Undo\" puts it straight back. Neither changes anything in Miva by itself.",
+      "Vendors that give us a direct download link instead of emailing their file (K&H first) can now have that link saved in Manage Vendors (admins only). A \"Download from link\" tab on Home then fetches the latest file in one click. An unchanged file is not stored twice.",
+      "Clear Data now opens with \"Choose what to clear\" and Run History checked, instead of \"Clear all\".",
+    ],
+  },
+  {
     date: "2026-11-23",
     items: [
       "New Manage Vendors setting, \"Shared SKU / UPC across products\". When one supplier SKU matches several Miva products (for example a cat bowl and a dog bowl with the same MPN), the old behavior blocked all of them. With \"Update all products\" every one of them gets its own row with the same quantity and a SHARED_MIVA_KEY warning for review. It is on for FieldSheer and off for every other supplier.",

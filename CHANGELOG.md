@@ -2,6 +2,19 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-11-29 - Discontinued List page with "Bring back"
+
+### Why
+The Olliix discontinued list only ever grew: once an item was listed, every run proposed No Longer Available whenever Olliix had fewer than 10, even after Cale reactivated the product in Miva, and that proposal was a CLEAN change that "Approve all clean" would push. There was also no way to see the list. Deleting a row is not enough, because Olliix repeats each item on its weekday email for about 7 days and the next upload would re-add it.
+
+### Added
+- Migration 0018 (Postgres and SQLite): `revived_at`, `revived_by`, `revived_discontinued_date` on `vendor_discontinued_items`. No data change; every existing item stays on the list.
+- "Bring back" marks an item revived instead of deleting it. Revived items are left out of `listDiscontinuedUpcs`, so runs treat them as ordinary products (low stock is SOLD OUT, a missing product keeps the normal MISSING_FROM_OLLIIX block). Re-uploads with the same discontinued date leave it revived; a newer discontinued date (Olliix discontinued it again) puts it back on the list automatically and is counted as `relisted` in the import result, the activity log and the Home upload message.
+- Settings > Discontinued List page (`DiscontinuedListPage.tsx`): every signed-in user can view and search; admins get Bring back / Undo with a confirmation. Routes `GET /discontinued-items` and admin-only `PUT /discontinued-items/:upc/brought-back`.
+- Activity log: DISCONTINUED_ITEM_BROUGHT_BACK, DISCONTINUED_ITEM_RELISTED, and `relisted` in DISCONTINUED_LIST_IMPORTED.
+- Tests added to `discontinuedList.integration.test.ts` (bring back changes a run's proposal, same-date repeat keeps it revived, newer date re-lists, undo, unknown item). Postgres code reviewed by hand only (no local Postgres).
+- In-app release notes entry for 2026-11-29 (also covers the download link and Clear Data changes, which had been left out).
+
 ## 2026-11-29 - Download a vendor's file from a direct link
 
 ### Why

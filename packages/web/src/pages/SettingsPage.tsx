@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, type ReleaseNoteEntry } from "../api";
 import { InstructionsCard } from "../components/InstructionsCard";
 import { useAuth } from "../AuthContext";
-import { Users, Truck, Trash2, Settings, Plug, Activity, Mail, Timer, ToggleRight, Inbox, ChevronRight, ChevronUp } from "lucide-react";
+import { Users, Truck, Trash2, Settings, Plug, Activity, Mail, Timer, ToggleRight, Inbox, PackageX, ChevronRight, ChevronUp } from "lucide-react";
 
 /** "2026-10-07" -> "2026.10.07", matching the app's date-based version-number format. */
 function formatVersion(isoDate: string): string {
@@ -71,6 +71,13 @@ export default function SettingsPage() {
           </div>
           <h3>Manage Vendors</h3>
           <p>Configure vendor file shapes, column mappings, and matching rules.</p>
+        </Link>
+        <Link to="/settings/discontinued-list" className="card settings-tile">
+          <div className="settings-tile-icon">
+            <PackageX size={24} />
+          </div>
+          <h3>Discontinued List</h3>
+          <p>See every product Olliix has discontinued, and bring back any that return so runs stop marking them No Longer Available.</p>
         </Link>
         <Link to="/settings/clear-data" className="card settings-tile">
           <div className="settings-tile-icon">

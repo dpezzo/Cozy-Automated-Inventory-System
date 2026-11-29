@@ -64,6 +64,7 @@ import {
   type CatalogViewActor,
 } from "./domain/catalogViewService";
 import { getFeatureFlags, setFeatureFlags, assertFeatureEnabled } from "./domain/featureFlags";
+import { listDiscontinuedItemsForPage, setDiscontinuedItemBroughtBack } from "./domain/discontinuedListService";
 import { ValidationError, ForbiddenError, NotFoundError } from "./errors";
 import {
   getAutopilotMode,
@@ -931,6 +932,29 @@ router.get(
   requireAdmin,
   asyncHandler(async (_req, res) => {
     res.json(await listVendorConfigs());
+  }),
+);
+
+// ---------- Discontinued list (Olliix; see discontinuedListService.ts) ----------
+
+// Every signed-in user can see the list; only an admin can bring an item back,
+// since that changes what future runs propose.
+router.get(
+  "/discontinued-items",
+  asyncHandler(async (_req, res) => {
+    res.json(await listDiscontinuedItemsForPage());
+  }),
+);
+
+router.put(
+  "/discontinued-items/:upc/brought-back",
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const broughtBack = (req.body as { broughtBack?: unknown }).broughtBack;
+    if (typeof broughtBack !== "boolean") {
+      throw new ValidationError("INVALID_REQUEST", "broughtBack must be true or false.");
+    }
+    res.json(await setDiscontinuedItemBroughtBack(req.params.upc!, broughtBack, req.session.userId!));
   }),
 );
 

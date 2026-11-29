@@ -115,6 +115,14 @@ export const api = {
   listActiveVendorBrands: () => request<string[]>("/vendors/active-brands"),
   /** Each active vendor with its brand allowlist -- lets the Catalog show which vendor carries a product's brand. */
   listVendorBrandGroups: () => request<{ vendorKey: string; vendorLabel: string; brands: string[] }[]>("/vendors/brand-groups"),
+  /** The hub's cumulative Olliix discontinued list, brought-back items included (Discontinued List page). */
+  listDiscontinuedItems: () => request<DiscontinuedItem[]>("/discontinued-items"),
+  /** Admin only: "Bring back" (true) takes an item off the list for runs; false puts it back. */
+  setDiscontinuedItemBroughtBack: (upc: string, broughtBack: boolean) =>
+    request<DiscontinuedItem>(`/discontinued-items/${encodeURIComponent(upc)}/brought-back`, {
+      method: "PUT",
+      body: JSON.stringify({ broughtBack }),
+    }),
   /** Active vendors that have a download link (key + label only, never the link) -- the Home page's download buttons. */
   listDownloadableVendors: () => request<{ vendorKey: string; vendorLabel: string }[]>("/vendors/downloadable"),
   /** Admin only: every saved download link, keyed by vendorKey. */
@@ -158,7 +166,7 @@ export const api = {
       file: FileRecord;
       detectedVendorLabel: string;
       /** Set only when the upload was a "Discontinued Items Notification", which is merged into the vendor's discontinued list instead of becoming a run input. Null if it was an unconfirmed duplicate. */
-      discontinuedImport: { added: number; updated: number; skipped: number } | null;
+      discontinuedImport: { added: number; updated: number; skipped: number; relisted?: number } | null;
       /** Parser version that read the file (vendors with versioned parsers only). */
       parserVersion?: string | null;
       /** Set when the active parser version rejected the file and a different version read it: the version that was tried first. */
@@ -594,6 +602,24 @@ export interface ClearDataCounts {
 
 export interface ClearDataResult extends ClearDataCounts {
   deletedFileStoragePaths: string[];
+}
+
+/** One product on the hub's cumulative discontinued list (Olliix). revivedAt is set when someone chose "Bring back". */
+export interface DiscontinuedItem {
+  vendorKey: string;
+  normalizedUpc: string;
+  itemNo: string | null;
+  description: string | null;
+  division: string | null;
+  category: string | null;
+  discontinuedDate: string | null;
+  sourceFileId: string | null;
+  createdAt: string;
+  updatedAt: string;
+  revivedAt: string | null;
+  revivedBy: string | null;
+  revivedDiscontinuedDate: string | null;
+  revivedByName?: string | null;
 }
 
 export interface AuditLogRecord {

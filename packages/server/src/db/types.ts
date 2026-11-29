@@ -158,11 +158,18 @@ export interface DiscontinuedItemRecord extends DiscontinuedItemInput {
   sourceFileId: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Set when someone chose "Bring back": the item is then not on the list for runs (see migration 0018). */
+  revivedAt: string | null;
+  revivedBy: string | null;
+  /** The discontinued date the item carried when it was brought back. A later notification with a newer date puts it back on the list. */
+  revivedDiscontinuedDate: string | null;
 }
 
 export interface UpsertDiscontinuedItemsResult {
   added: number;
   updated: number;
+  /** Brought-back items that this upload put back on the list because it carried a newer discontinued date. */
+  relisted: number;
 }
 
 // ---------- Catalog views ----------

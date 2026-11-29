@@ -21,6 +21,7 @@ import SessionTimeoutPage from "./pages/SessionTimeoutPage";
 import FeaturesPage from "./pages/FeaturesPage";
 import AutopilotPage from "./pages/AutopilotPage";
 import ActivityLogPage from "./pages/ActivityLogPage";
+import DiscontinuedListPage from "./pages/DiscontinuedListPage";
 import { DataSizeAlert } from "./components/DataSizeAlert";
 import { ActiveSiteBanner } from "./components/ActiveSiteBanner";
 import { IdleTimeoutGuard } from "./components/IdleTimeoutGuard";
@@ -260,6 +261,14 @@ export default function App() {
           element={
             <RequireAuth>
               <FeaturesPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/settings/discontinued-list"
+          element={
+            <RequireAuth>
+              <DiscontinuedListPage />
             </RequireAuth>
           }
         />

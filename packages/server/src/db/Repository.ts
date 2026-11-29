@@ -169,11 +169,16 @@ export interface Repository {
   deactivateVendorConfig(key: string): Promise<void>;
 
   // Vendor discontinued items (the cumulative list behind the Olliix "Discontinued Items Notification" upload)
-  /** Inserts new UPCs and refreshes existing ones; never removes anything, so a shorter later list cannot un-discontinue an earlier item. */
+  /**
+   * Inserts new UPCs and refreshes existing ones; never removes anything, so a shorter later list cannot un-discontinue an earlier item.
+   * A brought-back item stays brought back unless the incoming row carries a newer discontinued date than the one it had when brought back.
+   */
   upsertDiscontinuedItems(vendorKey: string, items: DiscontinuedItemInput[], sourceFileId: string): Promise<UpsertDiscontinuedItemsResult>;
   listDiscontinuedItems(vendorKey: string): Promise<DiscontinuedItemRecord[]>;
-  /** Just the normalized UPCs, for the rule engine's overlay. */
+  /** Just the normalized UPCs still on the list (brought-back items excluded), for the rule engine's overlay. */
   listDiscontinuedUpcs(vendorKey: string): Promise<string[]>;
+  /** Marks one item brought back (revivedBy = user id) or puts it back on the list (revivedBy = null). Null if the item does not exist. */
+  setDiscontinuedItemRevived(vendorKey: string, normalizedUpc: string, revivedBy: string | null): Promise<DiscontinuedItemRecord | null>;
 
   // Catalog views (saved column/filter/sort setups) and which one opens by default
   /** The user's own views plus every shared view, newest first. */

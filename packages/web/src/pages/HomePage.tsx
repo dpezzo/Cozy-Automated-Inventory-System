@@ -34,10 +34,14 @@ function useVendorAutoUploadControl(onUploaded: (file: FileRecord) => void) {
         setPendingDuplicateFile(file);
       } else if (result.discontinuedImport) {
         // A discontinued-items notification feeds the vendor's discontinued list; it is not a file to run against, so it never joins the vendor-file picker.
-        const { added, updated, skipped } = result.discontinuedImport;
+        const { added, updated, skipped, relisted = 0 } = result.discontinuedImport;
         const skippedNote = skipped > 0 ? `, ${skipped} skipped (no usable UPC)` : "";
+        const relistedNote =
+          relisted > 0
+            ? ` ${relisted} brought-back item${relisted === 1 ? " was" : "s were"} discontinued again with a newer date and ${relisted === 1 ? "is" : "are"} back on the list (see Settings > Discontinued List).`
+            : "";
         setMessage(
-          `Detected: ${result.detectedVendorLabel} discontinued items list. ${added} added, ${updated} already on the list and refreshed${skippedNote}. It applies to the next ${result.detectedVendorLabel} run.`,
+          `Detected: ${result.detectedVendorLabel} discontinued items list. ${added} added, ${updated} already on the list and refreshed${skippedNote}.${relistedNote} It applies to the next ${result.detectedVendorLabel} run.`,
         );
         setPendingDuplicateFile(null);
         return;

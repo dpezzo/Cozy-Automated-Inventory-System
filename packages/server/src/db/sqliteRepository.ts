@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { ManagedValues, ReconciliationRow, WarehouseCode } from "@cozywinters/shared";
 import { parseCatalogViewConfig } from "@cozywinters/shared";
 import type { Repository } from "./Repository";
+import { relistsRevivedItem } from "./discontinuedRevival";
 import type {
   UserRecord,
   CreateUserInput,
@@ -1128,9 +1129,12 @@ export class SqliteRepository implements Repository {
     const now = nowIso();
     let added = 0;
     let updated = 0;
+    let relisted = 0;
     db.exec("BEGIN");
     try {
-      const exists = db.prepare("SELECT 1 FROM vendor_discontinued_items WHERE vendor_key = ? AND normalized_upc = ?");
+      const existing = db.prepare(
+        "SELECT revived_at, revived_discontinued_date FROM vendor_discontinued_items WHERE vendor_key = ? AND normalized_upc = ?",
+      );
       const upsert = db.prepare(
         `INSERT INTO vendor_discontinued_items
           (vendor_key, normalized_upc, item_no, description, division, category, discontinued_date, source_file_id, created_at, updated_at)
@@ -1140,24 +1144,30 @@ export class SqliteRepository implements Repository {
            category = excluded.category, discontinued_date = excluded.discontinued_date,
            source_file_id = excluded.source_file_id, updated_at = excluded.updated_at`,
       );
+      const clearRevival = db.prepare(
+        "UPDATE vendor_discontinued_items SET revived_at = NULL, revived_by = NULL, revived_discontinued_date = NULL WHERE vendor_key = ? AND normalized_upc = ?",
+      );
       for (const item of items) {
-        if (exists.get(vendorKey, item.normalizedUpc)) updated++;
+        const row = existing.get(vendorKey, item.normalizedUpc) as { revived_at: string | null; revived_discontinued_date: string | null } | undefined;
+        if (row) updated++;
         else added++;
         upsert.run(vendorKey, item.normalizedUpc, item.itemNo, item.description, item.division, item.category, item.discontinuedDate, sourceFileId, now, now);
+        const prior = row ? { revivedAt: row.revived_at, revivedDiscontinuedDate: row.revived_discontinued_date } : undefined;
+        if (relistsRevivedItem(prior, item.discontinuedDate)) {
+          clearRevival.run(vendorKey, item.normalizedUpc);
+          relisted++;
+        }
       }
       db.exec("COMMIT");
     } catch (err) {
       db.exec("ROLLBACK");
       throw err;
     }
-    return { added, updated };
+    return { added, updated, relisted };
   }
 
-  async listDiscontinuedItems(vendorKey: string): Promise<DiscontinuedItemRecord[]> {
-    const rows = this.conn()
-      .prepare("SELECT * FROM vendor_discontinued_items WHERE vendor_key = ? ORDER BY discontinued_date DESC, normalized_upc")
-      .all(vendorKey) as Record<string, unknown>[];
-    return rows.map((row) => ({
+  private mapDiscontinuedItem(row: Record<string, unknown>): DiscontinuedItemRecord {
+    return {
       vendorKey: String(row.vendor_key),
       normalizedUpc: String(row.normalized_upc),
       itemNo: (row.item_no as string | null) ?? null,
@@ -1168,12 +1178,41 @@ export class SqliteRepository implements Repository {
       sourceFileId: (row.source_file_id as string | null) ?? null,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
-    }));
+      revivedAt: (row.revived_at as string | null) ?? null,
+      revivedBy: (row.revived_by as string | null) ?? null,
+      revivedDiscontinuedDate: (row.revived_discontinued_date as string | null) ?? null,
+    };
+  }
+
+  async listDiscontinuedItems(vendorKey: string): Promise<DiscontinuedItemRecord[]> {
+    const rows = this.conn()
+      .prepare("SELECT * FROM vendor_discontinued_items WHERE vendor_key = ? ORDER BY discontinued_date DESC, normalized_upc")
+      .all(vendorKey) as Record<string, unknown>[];
+    return rows.map((row) => this.mapDiscontinuedItem(row));
   }
 
   async listDiscontinuedUpcs(vendorKey: string): Promise<string[]> {
-    const rows = this.conn().prepare("SELECT normalized_upc FROM vendor_discontinued_items WHERE vendor_key = ?").all(vendorKey) as { normalized_upc: string }[];
+    const rows = this.conn()
+      .prepare("SELECT normalized_upc FROM vendor_discontinued_items WHERE vendor_key = ? AND revived_at IS NULL")
+      .all(vendorKey) as { normalized_upc: string }[];
     return rows.map((r) => r.normalized_upc);
+  }
+
+  async setDiscontinuedItemRevived(vendorKey: string, normalizedUpc: string, revivedBy: string | null): Promise<DiscontinuedItemRecord | null> {
+    const db = this.conn();
+    if (revivedBy === null) {
+      db.prepare(
+        "UPDATE vendor_discontinued_items SET revived_at = NULL, revived_by = NULL, revived_discontinued_date = NULL WHERE vendor_key = ? AND normalized_upc = ?",
+      ).run(vendorKey, normalizedUpc);
+    } else {
+      db.prepare(
+        "UPDATE vendor_discontinued_items SET revived_at = ?, revived_by = ?, revived_discontinued_date = discontinued_date WHERE vendor_key = ? AND normalized_upc = ?",
+      ).run(nowIso(), revivedBy, vendorKey, normalizedUpc);
+    }
+    const row = db.prepare("SELECT * FROM vendor_discontinued_items WHERE vendor_key = ? AND normalized_upc = ?").get(vendorKey, normalizedUpc) as
+      | Record<string, unknown>
+      | undefined;
+    return row ? this.mapDiscontinuedItem(row) : null;
   }
 
   // ---------- Email autopilot ----------

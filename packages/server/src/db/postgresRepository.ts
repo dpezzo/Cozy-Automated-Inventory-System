@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import type { ManagedValues, ReconciliationRow, WarehouseCode } from "@cozywinters/shared";
 import { parseCatalogViewConfig } from "@cozywinters/shared";
 import type { Repository } from "./Repository";
+import { relistsRevivedItem } from "./discontinuedRevival";
 import type {
   UserRecord,
   CreateUserInput,
@@ -961,9 +962,28 @@ export class PostgresRepository implements Repository {
     const client = await this.getPool().connect();
     let added = 0;
     let updated = 0;
+    let relisted = 0;
     try {
       await client.query("BEGIN");
       for (const item of items) {
+        const prior = await client.query(
+          `SELECT revived_at, to_char(revived_discontinued_date, 'YYYY-MM-DD') AS revived_discontinued_date
+             FROM vendor_discontinued_items WHERE vendor_key = $1 AND normalized_upc = $2`,
+          [vendorKey, item.normalizedUpc],
+        );
+        const priorRow = prior.rows[0] as { revived_at: Date | null; revived_discontinued_date: string | null } | undefined;
+        if (
+          relistsRevivedItem(
+            priorRow ? { revivedAt: priorRow.revived_at ? new Date(priorRow.revived_at).toISOString() : null, revivedDiscontinuedDate: priorRow.revived_discontinued_date } : undefined,
+            item.discontinuedDate,
+          )
+        ) {
+          await client.query(
+            "UPDATE vendor_discontinued_items SET revived_at = NULL, revived_by = NULL, revived_discontinued_date = NULL WHERE vendor_key = $1 AND normalized_upc = $2",
+            [vendorKey, item.normalizedUpc],
+          );
+          relisted++;
+        }
         // xmax = 0 is true only for a freshly inserted row, which tells an insert from an ON CONFLICT update.
         const { rows } = await client.query(
           `INSERT INTO vendor_discontinued_items
@@ -986,18 +1006,16 @@ export class PostgresRepository implements Repository {
     } finally {
       client.release();
     }
-    return { added, updated };
+    return { added, updated, relisted };
   }
 
-  async listDiscontinuedItems(vendorKey: string): Promise<DiscontinuedItemRecord[]> {
-    const { rows } = await this.getPool().query(
-      `SELECT vendor_key, normalized_upc, item_no, description, division, category,
-              to_char(discontinued_date, 'YYYY-MM-DD') AS discontinued_date, source_file_id, created_at, updated_at
-         FROM vendor_discontinued_items WHERE vendor_key = $1
-         ORDER BY discontinued_date DESC NULLS LAST, normalized_upc`,
-      [vendorKey],
-    );
-    return rows.map((row) => ({
+  private static readonly DISCONTINUED_COLUMNS = `vendor_key, normalized_upc, item_no, description, division, category,
+              to_char(discontinued_date, 'YYYY-MM-DD') AS discontinued_date, source_file_id, created_at, updated_at,
+              revived_at, revived_by, to_char(revived_discontinued_date, 'YYYY-MM-DD') AS revived_discontinued_date`;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private mapDiscontinuedItem(row: any): DiscontinuedItemRecord {
+    return {
       vendorKey: row.vendor_key,
       normalizedUpc: row.normalized_upc,
       itemNo: row.item_no ?? null,
@@ -1008,12 +1026,48 @@ export class PostgresRepository implements Repository {
       sourceFileId: row.source_file_id ?? null,
       createdAt: new Date(row.created_at).toISOString(),
       updatedAt: new Date(row.updated_at).toISOString(),
-    }));
+      revivedAt: row.revived_at ? new Date(row.revived_at).toISOString() : null,
+      revivedBy: row.revived_by ?? null,
+      revivedDiscontinuedDate: row.revived_discontinued_date ?? null,
+    };
+  }
+
+  async listDiscontinuedItems(vendorKey: string): Promise<DiscontinuedItemRecord[]> {
+    const { rows } = await this.getPool().query(
+      `SELECT ${PostgresRepository.DISCONTINUED_COLUMNS}
+         FROM vendor_discontinued_items WHERE vendor_key = $1
+         ORDER BY vendor_discontinued_items.discontinued_date DESC NULLS LAST, normalized_upc`,
+      [vendorKey],
+    );
+    return rows.map((row) => this.mapDiscontinuedItem(row));
   }
 
   async listDiscontinuedUpcs(vendorKey: string): Promise<string[]> {
-    const { rows } = await this.getPool().query("SELECT normalized_upc FROM vendor_discontinued_items WHERE vendor_key = $1", [vendorKey]);
+    const { rows } = await this.getPool().query(
+      "SELECT normalized_upc FROM vendor_discontinued_items WHERE vendor_key = $1 AND revived_at IS NULL",
+      [vendorKey],
+    );
     return rows.map((r) => r.normalized_upc as string);
+  }
+
+  async setDiscontinuedItemRevived(vendorKey: string, normalizedUpc: string, revivedBy: string | null): Promise<DiscontinuedItemRecord | null> {
+    const pool = this.getPool();
+    if (revivedBy === null) {
+      await pool.query(
+        "UPDATE vendor_discontinued_items SET revived_at = NULL, revived_by = NULL, revived_discontinued_date = NULL WHERE vendor_key = $1 AND normalized_upc = $2",
+        [vendorKey, normalizedUpc],
+      );
+    } else {
+      await pool.query(
+        "UPDATE vendor_discontinued_items SET revived_at = now(), revived_by = $3, revived_discontinued_date = discontinued_date WHERE vendor_key = $1 AND normalized_upc = $2",
+        [vendorKey, normalizedUpc, revivedBy],
+      );
+    }
+    const { rows } = await pool.query(
+      `SELECT ${PostgresRepository.DISCONTINUED_COLUMNS} FROM vendor_discontinued_items WHERE vendor_key = $1 AND normalized_upc = $2`,
+      [vendorKey, normalizedUpc],
+    );
+    return rows[0] ? this.mapDiscontinuedItem(rows[0]) : null;
   }
 
   // ---------- Email autopilot ----------
