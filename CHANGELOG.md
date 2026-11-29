@@ -2,6 +2,11 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-11-29 - Clear Data defaults to "Choose what to clear"
+
+### Changed
+- Clear Data now opens with "Choose what to clear" selected instead of "Clear all", and that option is listed first. "Clear all" moved below the category checkboxes, so the safer choice is the default.
+
 ## 2026-11-25 - SKU shown and searchable for rows without a UPC; File parser always shows a version
 
 ### Fixed

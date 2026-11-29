@@ -159,7 +159,7 @@ function AlertThresholdEditor({ stats, onSaved }: { stats: DataStats | null; onS
 
 export default function ClearDataPage() {
   const { user } = useAuth();
-  const [mode, setMode] = useState<"all" | "select">("all");
+  const [mode, setMode] = useState<"all" | "select">("select");
   const [includeRunHistory, setIncludeRunHistory] = useState(false);
   const [runHistoryBeforeDate, setRunHistoryBeforeDate] = useState("");
   const [includeCatalog, setIncludeCatalog] = useState(false);
@@ -229,7 +229,7 @@ export default function ClearDataPage() {
         pageKey="clear-data"
         description="Permanently deletes data you choose below -- run history, Miva catalog snapshots, and/or the activity log -- along with any files that become orphaned as a result. Users and vendor configuration are never touched. This cannot be undone."
         steps={[
-          "Choose Clear all (run history + catalog, never the activity log) or Choose what to clear to pick categories individually.",
+          "Pick categories individually under Choose what to clear (the default), or switch to Clear all (run history + catalog, never the activity log).",
           "Review the preview of exactly what will be deleted.",
           "Type DELETE to confirm -- this cannot be undone.",
         ]}
@@ -241,13 +241,6 @@ export default function ClearDataPage() {
       <div className="card">
         <h3>What to clear</h3>
         <div className="filters">
-          <label>
-            <input type="radio" checked={mode === "all"} onChange={() => setMode("all")} />{" "}
-            <span style={{ color: "var(--red)", fontWeight: 600 }}>Clear all</span> (run history + Miva catalog --
-            start over as if newly installed; never touches the activity log)
-          </label>
-        </div>
-        <div className="filters" style={{ marginTop: 8 }}>
           <label>
             <input type="radio" checked={mode === "select"} onChange={() => setMode("select")} /> Choose what to clear
           </label>
@@ -299,6 +292,14 @@ export default function ClearDataPage() {
             </label>
           </div>
         )}
+
+        <div className="filters" style={{ marginTop: 12 }}>
+          <label>
+            <input type="radio" checked={mode === "all"} onChange={() => setMode("all")} />{" "}
+            <span style={{ color: "var(--red)", fontWeight: 600 }}>Clear all</span> (run history + Miva catalog --
+            start over as if newly installed; never touches the activity log)
+          </label>
+        </div>
       </div>
 
       {error && <ErrorBanner message={error} />}
