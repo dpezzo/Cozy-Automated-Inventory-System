@@ -6,6 +6,7 @@ All notable changes to the CozyWinters Olliix inventory reconciliation app are d
 
 ### Changed
 - Clear Data now opens with "Choose what to clear" selected instead of "Clear all", and that option is listed first. "Clear all" moved below the category checkboxes, so the safer choice is the default.
+- The Run History checkbox (with its "Only runs created before" date) is now checked by default, since that's the usual choice. Nothing is deleted until DELETE is typed.
 
 ## 2026-11-25 - SKU shown and searchable for rows without a UPC; File parser always shows a version
 

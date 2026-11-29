@@ -160,7 +160,7 @@ function AlertThresholdEditor({ stats, onSaved }: { stats: DataStats | null; onS
 export default function ClearDataPage() {
   const { user } = useAuth();
   const [mode, setMode] = useState<"all" | "select">("select");
-  const [includeRunHistory, setIncludeRunHistory] = useState(false);
+  const [includeRunHistory, setIncludeRunHistory] = useState(true);
   const [runHistoryBeforeDate, setRunHistoryBeforeDate] = useState("");
   const [includeCatalog, setIncludeCatalog] = useState(false);
   const [includeActivityLog, setIncludeActivityLog] = useState(false);
