@@ -28,6 +28,7 @@ import type {
   UpdateVendorConfigPatch,
   DiscontinuedItemInput,
   DiscontinuedItemRecord,
+  DiscontinuedItemSource,
   UpsertDiscontinuedItemsResult,
   CatalogViewRecord,
   InsertCatalogViewInput,
@@ -173,10 +174,17 @@ export interface Repository {
    * Inserts new UPCs and refreshes existing ones; never removes anything, so a shorter later list cannot un-discontinue an earlier item.
    * A brought-back item stays brought back unless the incoming row carries a newer discontinued date than the one it had when brought back.
    */
-  upsertDiscontinuedItems(vendorKey: string, items: DiscontinuedItemInput[], sourceFileId: string): Promise<UpsertDiscontinuedItemsResult>;
+  upsertDiscontinuedItems(
+    vendorKey: string,
+    items: DiscontinuedItemInput[],
+    sourceFileId: string | null,
+    source?: DiscontinuedItemSource,
+  ): Promise<UpsertDiscontinuedItemsResult>;
   listDiscontinuedItems(vendorKey: string): Promise<DiscontinuedItemRecord[]>;
   /** Just the normalized UPCs still on the list (brought-back items excluded), for the rule engine's overlay. */
   listDiscontinuedUpcs(vendorKey: string): Promise<string[]>;
+  /** Identifiers of items someone brought back, from either source: runs treat these as active whatever the vendor says. */
+  listBroughtBackKeys(vendorKey: string): Promise<string[]>;
   /** Marks one item brought back (revivedBy = user id) or puts it back on the list (revivedBy = null). Null if the item does not exist. */
   setDiscontinuedItemRevived(vendorKey: string, normalizedUpc: string, revivedBy: string | null): Promise<DiscontinuedItemRecord | null>;
 

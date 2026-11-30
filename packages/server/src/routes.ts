@@ -941,20 +941,21 @@ router.get(
 // since that changes what future runs propose.
 router.get(
   "/discontinued-items",
-  asyncHandler(async (_req, res) => {
-    res.json(await getDiscontinuedListPage());
+  asyncHandler(async (req, res) => {
+    const vendor = typeof req.query.vendor === "string" ? req.query.vendor : undefined;
+    res.json(await getDiscontinuedListPage(vendor));
   }),
 );
 
 router.put(
-  "/discontinued-items/:upc/brought-back",
+  "/discontinued-items/:vendorKey/:upc/brought-back",
   requireAdmin,
   asyncHandler(async (req, res) => {
     const broughtBack = (req.body as { broughtBack?: unknown }).broughtBack;
     if (typeof broughtBack !== "boolean") {
       throw new ValidationError("INVALID_REQUEST", "broughtBack must be true or false.");
     }
-    res.json(await setDiscontinuedItemBroughtBack(req.params.upc!, broughtBack, req.session.userId!));
+    res.json(await setDiscontinuedItemBroughtBack(req.params.upc!, broughtBack, req.session.userId!, req.params.vendorKey!));
   }),
 );
 

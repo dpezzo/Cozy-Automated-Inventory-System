@@ -34,6 +34,7 @@ import type {
   UpdateVendorConfigPatch,
   DiscontinuedItemInput,
   DiscontinuedItemRecord,
+  DiscontinuedItemSource,
   UpsertDiscontinuedItemsResult,
   CatalogViewRecord,
   InsertCatalogViewInput,
@@ -958,7 +959,12 @@ export class PostgresRepository implements Repository {
 
   // ---------- Vendor discontinued items ----------
 
-  async upsertDiscontinuedItems(vendorKey: string, items: DiscontinuedItemInput[], sourceFileId: string): Promise<UpsertDiscontinuedItemsResult> {
+  async upsertDiscontinuedItems(
+    vendorKey: string,
+    items: DiscontinuedItemInput[],
+    sourceFileId: string | null,
+    source: DiscontinuedItemSource = "list",
+  ): Promise<UpsertDiscontinuedItemsResult> {
     const client = await this.getPool().connect();
     let added = 0;
     let updated = 0;
@@ -987,14 +993,14 @@ export class PostgresRepository implements Repository {
         // xmax = 0 is true only for a freshly inserted row, which tells an insert from an ON CONFLICT update.
         const { rows } = await client.query(
           `INSERT INTO vendor_discontinued_items
-            (vendor_key, normalized_upc, item_no, description, division, category, discontinued_date, source_file_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+            (vendor_key, normalized_upc, item_no, description, division, category, discontinued_date, source_file_id, source)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
            ON CONFLICT (vendor_key, normalized_upc) DO UPDATE SET
              item_no = EXCLUDED.item_no, description = EXCLUDED.description, division = EXCLUDED.division,
              category = EXCLUDED.category, discontinued_date = EXCLUDED.discontinued_date,
              source_file_id = EXCLUDED.source_file_id, updated_at = now()
            RETURNING (xmax = 0) AS inserted`,
-          [vendorKey, item.normalizedUpc, item.itemNo, item.description, item.division, item.category, item.discontinuedDate, sourceFileId],
+          [vendorKey, item.normalizedUpc, item.itemNo, item.description, item.division, item.category, item.discontinuedDate, sourceFileId, source],
         );
         if (rows[0]?.inserted) added++;
         else updated++;
@@ -1011,7 +1017,7 @@ export class PostgresRepository implements Repository {
 
   private static readonly DISCONTINUED_COLUMNS = `vendor_key, normalized_upc, item_no, description, division, category,
               to_char(discontinued_date, 'YYYY-MM-DD') AS discontinued_date, source_file_id, created_at, updated_at,
-              revived_at, revived_by, to_char(revived_discontinued_date, 'YYYY-MM-DD') AS revived_discontinued_date`;
+              revived_at, revived_by, to_char(revived_discontinued_date, 'YYYY-MM-DD') AS revived_discontinued_date, source`;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private mapDiscontinuedItem(row: any): DiscontinuedItemRecord {
@@ -1029,6 +1035,7 @@ export class PostgresRepository implements Repository {
       revivedAt: row.revived_at ? new Date(row.revived_at).toISOString() : null,
       revivedBy: row.revived_by ?? null,
       revivedDiscontinuedDate: row.revived_discontinued_date ?? null,
+      source: row.source === "vendor_file" ? "vendor_file" : "list",
     };
   }
 
@@ -1045,6 +1052,14 @@ export class PostgresRepository implements Repository {
   async listDiscontinuedUpcs(vendorKey: string): Promise<string[]> {
     const { rows } = await this.getPool().query(
       "SELECT normalized_upc FROM vendor_discontinued_items WHERE vendor_key = $1 AND revived_at IS NULL",
+      [vendorKey],
+    );
+    return rows.map((r) => r.normalized_upc as string);
+  }
+
+  async listBroughtBackKeys(vendorKey: string): Promise<string[]> {
+    const { rows } = await this.getPool().query(
+      "SELECT normalized_upc FROM vendor_discontinued_items WHERE vendor_key = $1 AND revived_at IS NOT NULL",
       [vendorKey],
     );
     return rows.map((r) => r.normalized_upc as string);

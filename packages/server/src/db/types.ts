@@ -163,7 +163,11 @@ export interface DiscontinuedItemRecord extends DiscontinuedItemInput {
   revivedBy: string | null;
   /** The discontinued date the item carried when it was brought back. A later notification with a newer date puts it back on the list. */
   revivedDiscontinuedDate: string | null;
+  /** "list" = from a discontinued-items file (Olliix); "vendor_file" = flagged by the vendor's own inventory file (Gobi), stored once brought back. */
+  source: DiscontinuedItemSource;
 }
+
+export type DiscontinuedItemSource = "list" | "vendor_file";
 
 export interface UpsertDiscontinuedItemsResult {
   added: number;

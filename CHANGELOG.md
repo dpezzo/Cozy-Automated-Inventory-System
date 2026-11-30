@@ -2,6 +2,18 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-11-29 - Discontinued List for every vendor; status column for simple CSV vendors
+
+### Why
+Discontinued handling was Olliix-only on the page and for "Bring back". Gobi already reports discontinued products in its own file (Product Phase), with the same gap: a product Cale reactivates is proposed No Longer Available again while Gobi still calls it End of Life. Simple CSV vendors had no way to say "this column is the status" at all. Darren wants vendor features to work for any vendor where sensible.
+
+### Added
+- Engine (`shared/reconcile.ts`): `broughtBackKeys` option and `BROUGHT_BACK_PHASE` ("Active (brought back)"). A vendor row whose UPC or SKU was brought back reads as Active whatever its own phase or the Olliix list says, and a brought-back missing product keeps the ordinary block instead of an NLA proposal. Only applies to vendors with a Discontinued threshold. Tests: `broughtBack.test.ts`.
+- Runs pass every vendor's brought-back keys (`listBroughtBackKeys`) when it has a Discontinued threshold (`runPipeline.ts`).
+- Migration 0019: `source` on `vendor_discontinued_items` ('list' default, or 'vendor_file'). Vendor-file items are read live from the vendor's latest run and only stored once someone brings them back.
+- Discontinued List page: vendor picker (vendors with a Discontinued threshold, plus any with stored items), Source column (vendor list with date, or vendor file with its status text), Miva matched on the vendor's own identifier (GTIN, MPN, or both), wording and confirmations follow the vendor and its threshold. Routes: `GET /discontinued-items?vendor=`, `PUT /discontinued-items/:vendorKey/:key/brought-back`.
+- Manage Vendors (simple CSV vendors, add and edit): optional "Status column name" and "Discontinued status words". With a threshold set, matching rows are treated as discontinued exactly like Gobi's Product Phase (`phaseFromStatus` in `genericCsvParser.ts`); with no words, anything reading as discontinued / end of life / EOL counts. Vendors without a status column are byte-for-byte unchanged. Tests in `genericCsvParser.test.ts` and an end-to-end `discontinuedVendorFile.integration.test.ts` (status column, run, page, bring back, next run, undo).
+
 ## 2026-11-29 - Discontinued List: Miva and latest-run columns
 
 ### Added

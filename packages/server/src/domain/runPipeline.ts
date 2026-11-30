@@ -64,10 +64,15 @@ export async function runReconciliation(input: RunPipelineInput): Promise<RunPip
     config.discontinuedThreshold !== undefined && input.vendorKey === DISCONTINUED_LIST_VENDOR_KEY
       ? new Set(await getRepository().listDiscontinuedUpcs(input.vendorKey))
       : undefined;
+  // Products someone chose to "Bring back" on the Discontinued List page, for any vendor with a
+  // discontinued threshold: they override both the vendor's own phase column and the list.
+  const broughtBackKeys =
+    config.discontinuedThreshold !== undefined ? new Set(await getRepository().listBroughtBackKeys(input.vendorKey)) : undefined;
   const { rows } = reconcile(input.vendorRows, input.mivaRows, {
     config,
     runDate: input.runDate,
     discontinuedUpcs,
+    broughtBackKeys,
   });
   return {
     rows,

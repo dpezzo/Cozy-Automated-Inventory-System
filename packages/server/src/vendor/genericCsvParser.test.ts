@@ -169,3 +169,23 @@ describe("stockTextValues (status-word quantity column)", () => {
     expect(rows.map((r) => r.totalQtyRaw)).toEqual(["10", "0"]);
   });
 });
+
+describe("statusColumn (vendor's own discontinued status)", () => {
+  const base = { identifierColumn: "UPC", identifierType: "upc" as const, quantityColumn: "Qty" };
+  const csv = ["UPC,Qty,Status", "111,5,Active", "222,3,Discontinued", "333,2,  closeout ", "444,1,End of Life", "555,9,"].join("\n");
+
+  it("with no words set, anything reading as discontinued / end of life is discontinued; everything else is active", () => {
+    const { rows } = parseGenericCsv(Buffer.from(csv), { ...base, statusColumn: "Status" });
+    expect(rows.map((r) => r.productPhaseRaw)).toEqual(["", "Discontinued", "", "End of Life", ""]);
+  });
+
+  it("with words set, only those words count (case and spaces ignored), labeled so the engine reads them as discontinued", () => {
+    const { rows } = parseGenericCsv(Buffer.from(csv), { ...base, statusColumn: "Status", discontinuedStatusWords: ["Closeout", "discontinued"] });
+    expect(rows.map((r) => r.productPhaseRaw)).toEqual(["", "Discontinued", "Discontinued (closeout)", "", ""]);
+  });
+
+  it("a vendor without a status column gets no phase at all, and a missing status column is reported", () => {
+    expect(parseGenericCsv(Buffer.from(csv), base).rows[0]).not.toHaveProperty("productPhaseRaw");
+    expect(() => parseGenericCsv(Buffer.from(csv), { ...base, statusColumn: "Lifecycle" })).toThrow(/Lifecycle/);
+  });
+});

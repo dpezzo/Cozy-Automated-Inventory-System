@@ -68,6 +68,17 @@ function assertValidColumnMapping(
       throw new ValidationError("INVALID_COLUMN_MAPPING", "A stock word cannot be both in stock and out of stock.");
     }
   }
+  if (mapping.statusColumn !== undefined && (typeof mapping.statusColumn !== "string" || mapping.statusColumn.trim() === "")) {
+    throw new ValidationError("INVALID_COLUMN_MAPPING", "statusColumn must be a column name, or left out.");
+  }
+  if (mapping.discontinuedStatusWords !== undefined) {
+    if (!Array.isArray(mapping.discontinuedStatusWords) || mapping.discontinuedStatusWords.some((w) => typeof w !== "string")) {
+      throw new ValidationError("INVALID_COLUMN_MAPPING", "discontinuedStatusWords must be a list of words.");
+    }
+    if (!mapping.statusColumn && mapping.discontinuedStatusWords.some((w) => w.trim() !== "")) {
+      throw new ValidationError("INVALID_COLUMN_MAPPING", "Discontinued status words need a status column to read them from.");
+    }
+  }
   const hasSecondary = Boolean(mapping.secondaryIdentifierColumn?.trim());
   if (matchStrategy === "upc-or-sku" && !hasSecondary) {
     throw new ValidationError(

@@ -8,8 +8,16 @@
  */
 export type ProductPhase = "ACTIVE" | "END_OF_LIFE_OR_DISCONTINUED" | "UNRECOGNIZED";
 
+/**
+ * Phase stamped on a vendor row whose product someone chose to "Bring back" on the
+ * Discontinued List page. It overrides whatever the vendor's file or discontinued list
+ * says, reads as plain Active, and shows in Run Review so the override is visible.
+ */
+export const BROUGHT_BACK_PHASE = "Active (brought back)";
+
 export function interpretProductPhase(raw: string | null | undefined): ProductPhase {
   const text = (raw ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (text === BROUGHT_BACK_PHASE.toLowerCase()) return "ACTIVE";
   // A blank/absent phase means the vendor file carries no lifecycle info for
   // this row (old Gobi format, or a vendor without the column) -- that is
   // plain "Active", not an anomaly worth a warning.

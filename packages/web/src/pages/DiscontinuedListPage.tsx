@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { PackageX, Inbox } from "lucide-react";
 import { api, type DiscontinuedItem, type DiscontinuedListPageData } from "../api";
 import { useAuth } from "../AuthContext";
@@ -43,7 +43,7 @@ function MivaCell({ item }: { item: DiscontinuedItem }) {
   );
 }
 
-function LastRunCell({ item, hasRun }: { item: DiscontinuedItem; hasRun: boolean }) {
+function LastRunCell({ item, hasRun, vendorLabel }: { item: DiscontinuedItem; hasRun: boolean; vendorLabel: string }) {
   if (!hasRun) return <span style={{ color: "var(--muted)" }}>-</span>;
   if (item.lastRun.length === 0) return <span style={{ color: "var(--muted)" }}>Not in run</span>;
   return (
@@ -61,7 +61,7 @@ function LastRunCell({ item, hasRun }: { item: DiscontinuedItem; hasRun: boolean
         const decided = DECISION_LABEL[r.decision];
         return (
           <div key={`${r.productCode ?? "none"}-${idx}`} style={{ whiteSpace: "nowrap" }}>
-            {missing ? "Not in Olliix file" : `Olliix qty ${r.vendorQty ?? "?"}`} · {proposal}
+            {missing ? `Not in ${vendorLabel} file` : `${vendorLabel} qty ${r.vendorQty ?? "?"}`} · {proposal}
             <div style={{ fontSize: 12, color: "var(--muted)" }}>
               {r.productCode ?? "No Miva match"}
               {decided ? ` · ${decided}` : ""}
@@ -73,33 +73,57 @@ function LastRunCell({ item, hasRun }: { item: DiscontinuedItem; hasRun: boolean
   );
 }
 
+function SourceCell({ item, vendorLabel }: { item: DiscontinuedItem; vendorLabel: string }) {
+  if (item.source === "list") {
+    return (
+      <>
+        {vendorLabel} discontinued list
+        <div style={{ fontSize: 12, color: "var(--muted)" }}>{item.discontinuedDate ? `discontinued ${item.discontinuedDate}` : "no date given"}</div>
+      </>
+    );
+  }
+  return (
+    <>
+      {vendorLabel} inventory file
+      <div style={{ fontSize: 12, color: "var(--muted)" }}>{item.vendorPhase ? `status: ${item.vendorPhase}` : "no longer flagged in the latest file"}</div>
+    </>
+  );
+}
+
 /**
- * The hub's running list of products Olliix has discontinued, built from every
- * "Discontinued Items Notification" uploaded or emailed in. Olliix's emails only
- * cover the past 7 days, so this list is the only full record. Each item is
- * cross-referenced with Miva (latest catalog snapshot) and with the latest
- * Olliix run. "Bring back" takes an item off the list for runs without deleting
- * it, since the next email would just re-add it.
+ * Every product a vendor has told us is discontinued, from either signal: a separate
+ * discontinued-items file (Olliix's emailed notification; its emails only cover the past
+ * 7 days, so the hub's stored list is the full record) or the vendor's own inventory file
+ * (Gobi's Product Phase, or a simple CSV vendor's status column, read from its latest run).
+ * Each item is cross-referenced with Miva and the vendor's latest run. "Bring back" stops
+ * runs treating an item as discontinued without deleting anything.
  */
 export default function DiscontinuedListPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const [params, setParams] = useSearchParams();
+  const requestedVendor = params.get("vendor") ?? undefined;
   const [data, setData] = useState<DiscontinuedListPageData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [show, setShow] = useState<Show>("listed");
   const [onlyInMiva, setOnlyInMiva] = useState(false);
-  const [busyUpc, setBusyUpc] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
 
   useEffect(() => {
+    setLoading(true);
+    setError(null);
     api
-      .listDiscontinuedItems()
+      .listDiscontinuedItems(requestedVendor)
       .then(setData)
       .catch((err) => setError(friendlyError(err, "Failed to load the discontinued list.")))
       .finally(() => setLoading(false));
-  }, []);
+  }, [requestedVendor]);
 
+  const vendor = data?.vendor ?? null;
+  const vendorLabel = vendor?.vendorLabel ?? "Vendor";
+  const threshold = vendor?.discontinuedThreshold ?? null;
   const items = data?.items ?? [];
   const listedCount = items.filter((i) => i.revivedAt === null).length;
   const broughtBackCount = items.length - listedCount;
@@ -119,22 +143,27 @@ export default function DiscontinuedListPage() {
   }, [items, search, show, onlyInMiva]);
 
   async function setBroughtBack(item: DiscontinuedItem, broughtBack: boolean) {
+    if (!vendor) return;
     const label = item.itemNo ?? item.normalizedUpc;
+    const lowStock = threshold !== null ? `fewer than ${threshold}` : "low stock";
+    const comesBack =
+      item.source === "list"
+        ? `It goes back on the list on its own if ${vendorLabel} discontinues it again with a newer date.`
+        : `This holds even while ${vendorLabel}'s file still calls it discontinued. Click Undo to follow ${vendorLabel}'s status again.`;
     const question = broughtBack
-      ? `Bring back ${label}?\n\nRuns will stop treating it as discontinued, so low Olliix stock shows as SOLD OUT instead of No Longer Available. ` +
-        `It goes back on the list on its own if Olliix discontinues it again with a newer date.\n\nThis does not change anything in Miva.`
-      : `Put ${label} back on the discontinued list?\n\nRuns will treat it as discontinued again (No Longer Available when Olliix has fewer than 10).`;
+      ? `Bring back ${label}?\n\nRuns will stop treating it as discontinued, so ${lowStock} in ${vendorLabel}'s file shows as SOLD OUT instead of No Longer Available. ${comesBack}\n\nThis does not change anything in Miva.`
+      : `Undo bringing back ${label}?\n\nRuns will treat it as discontinued again (No Longer Available when ${vendorLabel} has ${lowStock}).`;
     if (!window.confirm(question)) return;
-    setBusyUpc(item.normalizedUpc);
+    setBusyKey(item.normalizedUpc);
     setError(null);
     try {
-      await api.setDiscontinuedItemBroughtBack(item.normalizedUpc, broughtBack);
-      setData(await api.listDiscontinuedItems());
+      await api.setDiscontinuedItemBroughtBack(vendor.vendorKey, item.normalizedUpc, broughtBack);
+      setData(await api.listDiscontinuedItems(vendor.vendorKey));
     } catch (err) {
       console.error(err);
       setError(friendlyError(err, "Failed to update the item."));
     } finally {
-      setBusyUpc(null);
+      setBusyKey(null);
     }
   }
 
@@ -161,6 +190,7 @@ export default function DiscontinuedListPage() {
   const columns = isAdmin ? 9 : 8;
   const snapshot = data?.mivaSnapshot ?? null;
   const latestRun = data?.latestRun ?? null;
+  const vendors = data?.vendors ?? [];
 
   return (
     <div>
@@ -169,12 +199,13 @@ export default function DiscontinuedListPage() {
       </h2>
       <InstructionsCard
         pageKey="discontinued-list"
-        description="Every product Olliix has told us is discontinued, collected from each Discontinued Items Notification. Olliix's emails only cover the past 7 days, so this list is the full record. A listed product becomes No Longer Available when Olliix has fewer than 10 in stock, or is proposed No Longer Available if it drops out of Olliix's file."
+        description="Every product a vendor has told us is discontinued, for each vendor with a Discontinued threshold. It comes either from a separate discontinued-items file (Olliix's emailed notification, which only covers the past 7 days, so this list is the full record) or from the vendor's own inventory file (Gobi's Product Phase, or a status column set in Manage Vendors). A discontinued product becomes No Longer Available when the vendor has fewer than its Discontinued threshold."
         steps={[
-          "Upload each Discontinued Items Notification on Home (or let Autopilot read it from the mailbox) to keep this list complete.",
-          "The Miva column shows what the store has today for each item (from the latest catalog snapshot), and the Latest run column shows Olliix's quantity and what the hub proposed in the most recent Olliix run.",
-          "If a discontinued product is coming back (Olliix restocked it, or you reactivated it in Miva), click Bring back so runs stop proposing No Longer Available for it.",
-          "Bringing an item back changes nothing in Miva by itself. If Olliix discontinues it again later, it returns to the list on its own. Undo puts an item straight back on the list.",
+          "Pick the vendor at the top.",
+          "The Miva column shows what the store has today (from the latest catalog snapshot); the Latest run column shows the vendor's quantity and what the hub proposed in its most recent run.",
+          "If a discontinued product is coming back (the vendor restocked it, or you reactivated it in Miva), click Bring back so runs stop proposing No Longer Available for it.",
+          "Bringing an item back changes nothing in Miva by itself. Undo puts it straight back.",
+          "Olliix list items return to the list on their own if Olliix discontinues them again with a newer date. Items flagged by a vendor's own file stay brought back until you click Undo.",
         ]}
       />
       <div className="card">
@@ -182,26 +213,53 @@ export default function DiscontinuedListPage() {
       </div>
       {error && <ErrorBanner message={error} />}
       <div className="card">
-        <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 0 }}>
-          Miva column:{" "}
-          {snapshot
-            ? `catalog snapshot ${snapshot.filename} from ${formatEastern(snapshot.uploadedAt)}${snapshot.site ? ` (${snapshot.site === "live" ? "Live" : "Dev"})` : ""}. Pull a fresh one on Home for current values.`
-            : "no catalog snapshot stored yet. Pull one on Home."}
-          <br />
-          Latest run column:{" "}
-          {latestRun ? (
-            <>
-              <Link to={`/runs/${latestRun.id}`}>Olliix run {latestRun.runDate}</Link> (created {formatEastern(latestRun.createdAt)}).
-            </>
-          ) : (
-            "no Olliix run yet."
-          )}
-        </p>
+        {vendors.length === 0 && !loading ? (
+          <p style={{ margin: 0, color: "var(--muted)" }}>
+            No vendor has discontinued handling yet. Set a Discontinued threshold on a vendor in Manage Vendors.
+          </p>
+        ) : (
+          <>
+            <div className="filters" style={{ marginBottom: 8 }}>
+              <label>
+                Vendor{" "}
+                <select value={vendor?.vendorKey ?? ""} onChange={(e) => setParams({ vendor: e.target.value })}>
+                  {vendors.map((v) => (
+                    <option key={v.vendorKey} value={v.vendorKey}>
+                      {v.vendorLabel}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <span style={{ color: "var(--muted)", fontSize: 13 }}>
+                {threshold !== null ? `Discontinued threshold: ${threshold}` : "No Discontinued threshold set, so runs ignore this list."}
+                {vendor && !vendor.hasList ? ` · discontinued items come from ${vendorLabel}'s own inventory file (latest run).` : ""}
+              </span>
+            </div>
+            <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 0 }}>
+              Miva column:{" "}
+              {snapshot
+                ? `catalog snapshot ${snapshot.filename} from ${formatEastern(snapshot.uploadedAt)}${snapshot.site ? ` (${snapshot.site === "live" ? "Live" : "Dev"})` : ""}. Pull a fresh one on Home for current values.`
+                : "no catalog snapshot stored yet. Pull one on Home."}
+              <br />
+              Latest run column:{" "}
+              {latestRun ? (
+                <>
+                  <Link to={`/runs/${latestRun.id}`}>
+                    {vendorLabel} run {latestRun.runDate}
+                  </Link>{" "}
+                  (created {formatEastern(latestRun.createdAt)}).
+                </>
+              ) : (
+                `no ${vendorLabel} run yet.`
+              )}
+            </p>
+          </>
+        )}
         <div className="filters">
           <label>
             Show{" "}
             <select value={show} onChange={(e) => setShow(e.target.value as Show)}>
-              <option value="listed">On the list ({listedCount})</option>
+              <option value="listed">Discontinued ({listedCount})</option>
               <option value="brought-back">Brought back ({broughtBackCount})</option>
               <option value="all">All ({items.length})</option>
             </select>
@@ -211,7 +269,7 @@ export default function DiscontinuedListPage() {
           </label>
           <input
             type="text"
-            placeholder="Search item no, UPC, product code, description"
+            placeholder="Search item no, UPC/SKU, product code, description"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{ width: 340 }}
@@ -225,10 +283,10 @@ export default function DiscontinuedListPage() {
             <thead>
               <tr>
                 <th>Item No</th>
-                <th>UPC</th>
+                <th>UPC / SKU</th>
                 <th>Description</th>
                 <th>Category</th>
-                <th>Discontinued</th>
+                <th>Source</th>
                 <th>Miva</th>
                 <th>Latest run</th>
                 <th>Status</th>
@@ -242,16 +300,18 @@ export default function DiscontinuedListPage() {
                   <td>{i.normalizedUpc}</td>
                   <td>{i.description ?? "-"}</td>
                   <td>{[i.division, i.category].filter(Boolean).join(" / ") || "-"}</td>
-                  <td>{i.discontinuedDate ?? "-"}</td>
+                  <td>
+                    <SourceCell item={i} vendorLabel={vendorLabel} />
+                  </td>
                   <td>
                     <MivaCell item={i} />
                   </td>
                   <td>
-                    <LastRunCell item={i} hasRun={latestRun !== null} />
+                    <LastRunCell item={i} hasRun={latestRun !== null} vendorLabel={vendorLabel} />
                   </td>
                   <td>
                     {i.revivedAt === null ? (
-                      <span className="pill blocked">On list</span>
+                      <span className="pill blocked">Discontinued</span>
                     ) : (
                       <span title={`Brought back ${formatEastern(i.revivedAt)}${i.revivedByName ? ` by ${i.revivedByName}` : ""}`}>
                         <span className="pill clean">Brought back</span>{" "}
@@ -265,12 +325,12 @@ export default function DiscontinuedListPage() {
                   {isAdmin && (
                     <td>
                       {i.revivedAt === null ? (
-                        <button onClick={() => setBroughtBack(i, true)} disabled={busyUpc !== null}>
-                          {busyUpc === i.normalizedUpc ? "Saving..." : "Bring back"}
+                        <button onClick={() => setBroughtBack(i, true)} disabled={busyKey !== null}>
+                          {busyKey === i.normalizedUpc ? "Saving..." : "Bring back"}
                         </button>
                       ) : (
-                        <button onClick={() => setBroughtBack(i, false)} disabled={busyUpc !== null}>
-                          {busyUpc === i.normalizedUpc ? "Saving..." : "Undo"}
+                        <button onClick={() => setBroughtBack(i, false)} disabled={busyKey !== null}>
+                          {busyKey === i.normalizedUpc ? "Saving..." : "Undo"}
                         </button>
                       )}
                     </td>
@@ -282,7 +342,11 @@ export default function DiscontinuedListPage() {
                   <td colSpan={columns} style={{ color: "var(--muted)" }}>
                     <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
                       <Inbox size={16} />
-                      {items.length === 0 ? "No discontinued items yet. Upload a Discontinued Items Notification on Home." : "No items match."}
+                      {items.length === 0
+                        ? vendor?.hasList
+                          ? "No discontinued items yet. Upload a Discontinued Items Notification on Home."
+                          : `Nothing is flagged as discontinued in ${vendorLabel}'s latest run.`
+                        : "No items match."}
                     </span>
                   </td>
                 </tr>

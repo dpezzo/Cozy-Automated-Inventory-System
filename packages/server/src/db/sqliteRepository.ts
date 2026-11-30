@@ -35,6 +35,7 @@ import type {
   UpdateVendorConfigPatch,
   DiscontinuedItemInput,
   DiscontinuedItemRecord,
+  DiscontinuedItemSource,
   UpsertDiscontinuedItemsResult,
   CatalogViewRecord,
   InsertCatalogViewInput,
@@ -1124,7 +1125,12 @@ export class SqliteRepository implements Repository {
 
   // ---------- Vendor discontinued items ----------
 
-  async upsertDiscontinuedItems(vendorKey: string, items: DiscontinuedItemInput[], sourceFileId: string): Promise<UpsertDiscontinuedItemsResult> {
+  async upsertDiscontinuedItems(
+    vendorKey: string,
+    items: DiscontinuedItemInput[],
+    sourceFileId: string | null,
+    source: DiscontinuedItemSource = "list",
+  ): Promise<UpsertDiscontinuedItemsResult> {
     const db = this.conn();
     const now = nowIso();
     let added = 0;
@@ -1137,8 +1143,8 @@ export class SqliteRepository implements Repository {
       );
       const upsert = db.prepare(
         `INSERT INTO vendor_discontinued_items
-          (vendor_key, normalized_upc, item_no, description, division, category, discontinued_date, source_file_id, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?)
+          (vendor_key, normalized_upc, item_no, description, division, category, discontinued_date, source_file_id, created_at, updated_at, source)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?)
          ON CONFLICT (vendor_key, normalized_upc) DO UPDATE SET
            item_no = excluded.item_no, description = excluded.description, division = excluded.division,
            category = excluded.category, discontinued_date = excluded.discontinued_date,
@@ -1151,7 +1157,7 @@ export class SqliteRepository implements Repository {
         const row = existing.get(vendorKey, item.normalizedUpc) as { revived_at: string | null; revived_discontinued_date: string | null } | undefined;
         if (row) updated++;
         else added++;
-        upsert.run(vendorKey, item.normalizedUpc, item.itemNo, item.description, item.division, item.category, item.discontinuedDate, sourceFileId, now, now);
+        upsert.run(vendorKey, item.normalizedUpc, item.itemNo, item.description, item.division, item.category, item.discontinuedDate, sourceFileId, now, now, source);
         const prior = row ? { revivedAt: row.revived_at, revivedDiscontinuedDate: row.revived_discontinued_date } : undefined;
         if (relistsRevivedItem(prior, item.discontinuedDate)) {
           clearRevival.run(vendorKey, item.normalizedUpc);
@@ -1181,6 +1187,7 @@ export class SqliteRepository implements Repository {
       revivedAt: (row.revived_at as string | null) ?? null,
       revivedBy: (row.revived_by as string | null) ?? null,
       revivedDiscontinuedDate: (row.revived_discontinued_date as string | null) ?? null,
+      source: row.source === "vendor_file" ? "vendor_file" : "list",
     };
   }
 
@@ -1194,6 +1201,13 @@ export class SqliteRepository implements Repository {
   async listDiscontinuedUpcs(vendorKey: string): Promise<string[]> {
     const rows = this.conn()
       .prepare("SELECT normalized_upc FROM vendor_discontinued_items WHERE vendor_key = ? AND revived_at IS NULL")
+      .all(vendorKey) as { normalized_upc: string }[];
+    return rows.map((r) => r.normalized_upc);
+  }
+
+  async listBroughtBackKeys(vendorKey: string): Promise<string[]> {
+    const rows = this.conn()
+      .prepare("SELECT normalized_upc FROM vendor_discontinued_items WHERE vendor_key = ? AND revived_at IS NOT NULL")
       .all(vendorKey) as { normalized_upc: string }[];
     return rows.map((r) => r.normalized_upc);
   }

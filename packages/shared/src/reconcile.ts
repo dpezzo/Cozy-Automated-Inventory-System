@@ -14,7 +14,7 @@ import { normalizeUpc, normalizeGtin, normalizeSku, isBrandAllowed } from "./nor
 import { parseTotalQty, parseWarehouseQty } from "./quantity";
 import { selectExpectedDate, type ParsedCalendarDate } from "./dateRules";
 import { computeProposedManagedValues, managedValuesEqual, DS_INV_MGT_HIDDEN, DS_INV_MGT_NO_FEED } from "./managedValues";
-import { interpretProductPhase } from "./productPhase";
+import { interpretProductPhase, BROUGHT_BACK_PHASE } from "./productPhase";
 
 function formatTotalQtyDisplay(raw: string | null): string | null {
   return raw;
@@ -203,10 +203,30 @@ export interface ReconcileOptions {
    * block. When omitted (Gobi, whose feed carries its own phase), behavior is unchanged.
    */
   discontinuedUpcs?: ReadonlySet<string>;
+  /**
+   * Normalized identifiers (UPC and/or SKU, whichever the vendor is matched on) that
+   * someone chose to "Bring back" on the Discontinued List page. A vendor row with one
+   * of them is treated as Active whatever its own phase column or the discontinued list
+   * says, and a missing Miva product with one is never proposed as NLA (it keeps the
+   * ordinary missing-from-vendor block). Omitted = nothing brought back.
+   */
+  broughtBackKeys?: ReadonlySet<string>;
 }
 
 /** Phase text stamped on feed rows matched by the discontinued list; shown in Run Review and read by interpretProductPhase. */
 export const DISCONTINUED_LIST_PHASE = "Discontinued (vendor list)";
+
+/** Returns the vendor rows with brought-back products stamped Active, overriding any vendor or list phase. Originals are never mutated. */
+function applyBroughtBack(vendorRows: VendorRawRow[], options: ReconcileOptions): VendorRawRow[] {
+  const keys = options.broughtBackKeys;
+  if (!keys || keys.size === 0 || options.config.discontinuedThreshold === undefined) return vendorRows;
+  return vendorRows.map((row) => {
+    const upc = normalizeUpc(row.upcRaw).normalized;
+    const sku = normalizeSku(row.skuRaw ?? null).normalized;
+    const broughtBack = (upc !== null && keys.has(upc)) || (sku !== null && keys.has(sku));
+    return broughtBack ? { ...row, productPhaseRaw: BROUGHT_BACK_PHASE } : row;
+  });
+}
 
 /** Returns the vendor rows with the discontinued-list phase applied; the originals are never mutated, and a row that already carries its own phase keeps it. */
 function applyDiscontinuedList(vendorRows: VendorRawRow[], options: ReconcileOptions): VendorRawRow[] {
@@ -234,7 +254,7 @@ export interface ReconcileResult {
  * regardless of vendor.
  */
 export function reconcile(rawVendorRows: VendorRawRow[], mivaRows: MivaRawRow[], options: ReconcileOptions): ReconcileResult {
-  const vendorRows = applyDiscontinuedList(rawVendorRows, options);
+  const vendorRows = applyBroughtBack(applyDiscontinuedList(rawVendorRows, options), options);
   const visible = excludeHiddenProducts(vendorRows, mivaRows, options.config);
   const result = reconcileCore(visible.vendorRows, visible.mivaRows, options);
   // Carry the vendor-reported phase onto each vendor-sourced row for display in Run Review.
@@ -594,7 +614,9 @@ function reconcileCore(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
     // WARNING a person must explicitly approve -- never a silent or bulk-approvable
     // change. Every other vendor keeps the original hard block (DEV-001 above).
     // With a discontinued list (Olliix) that proposal is limited to products the list names.
-    const onDiscontinuedList = options.discontinuedUpcs === undefined || options.discontinuedUpcs.has(normalized.normalized);
+    const onDiscontinuedList =
+      (options.discontinuedUpcs === undefined || options.discontinuedUpcs.has(normalized.normalized)) &&
+      !(options.broughtBackKeys?.has(normalized.normalized) ?? false);
     if (!alreadyDiscontinued && config.discontinuedThreshold !== undefined && onDiscontinuedList) {
       const proposedNla = computeProposedManagedValues("NLA", null, { feedExcluded: (current.dsInvMgt ?? "").trim() === DS_INV_MGT_NO_FEED });
       results.push({

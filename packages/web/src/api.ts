@@ -115,11 +115,12 @@ export const api = {
   listActiveVendorBrands: () => request<string[]>("/vendors/active-brands"),
   /** Each active vendor with its brand allowlist -- lets the Catalog show which vendor carries a product's brand. */
   listVendorBrandGroups: () => request<{ vendorKey: string; vendorLabel: string; brands: string[] }[]>("/vendors/brand-groups"),
-  /** The hub's cumulative Olliix discontinued list, brought-back items included (Discontinued List page). */
-  listDiscontinuedItems: () => request<DiscontinuedListPageData>("/discontinued-items"),
-  /** Admin only: "Bring back" (true) takes an item off the list for runs; false puts it back. */
-  setDiscontinuedItemBroughtBack: (upc: string, broughtBack: boolean) =>
-    request<DiscontinuedItem>(`/discontinued-items/${encodeURIComponent(upc)}/brought-back`, {
+  /** One vendor's Discontinued List page (defaults to Olliix, or the first vendor with discontinued handling). */
+  listDiscontinuedItems: (vendorKey?: string) =>
+    request<DiscontinuedListPageData>(`/discontinued-items${vendorKey ? `?vendor=${encodeURIComponent(vendorKey)}` : ""}`),
+  /** Admin only: "Bring back" (true) stops runs treating an item as discontinued; false undoes it. */
+  setDiscontinuedItemBroughtBack: (vendorKey: string, key: string, broughtBack: boolean) =>
+    request<unknown>(`/discontinued-items/${encodeURIComponent(vendorKey)}/${encodeURIComponent(key)}/brought-back`, {
       method: "PUT",
       body: JSON.stringify({ broughtBack }),
     }),
@@ -423,6 +424,10 @@ export interface GenericCsvColumnMapping {
   quantityColumn: string;
   /** Set when the quantity column holds status words instead of numbers. */
   stockTextValues?: { inStock: string[]; outOfStock: string[] };
+  /** Optional column with the vendor's own product status; with a Discontinued threshold set, discontinued values drive No Longer Available like Gobi's Product Phase. */
+  statusColumn?: string;
+  /** Status values that mean discontinued. Empty = anything reading as discontinued / end of life / EOL. */
+  discontinuedStatusWords?: string[];
 }
 
 export interface VendorConfig {
@@ -604,25 +609,24 @@ export interface ClearDataResult extends ClearDataCounts {
   deletedFileStoragePaths: string[];
 }
 
-/** One product on the hub's cumulative discontinued list (Olliix). revivedAt is set when someone chose "Bring back". */
+/** One product on a vendor's Discontinued List: from a discontinued-items file (Olliix) or flagged by the vendor's own inventory file (Gobi, status columns). revivedAt is set when someone chose "Bring back". */
 export interface DiscontinuedItem {
   vendorKey: string;
+  /** The vendor's match identifier (a UPC for Olliix, a SKU for Gobi). */
   normalizedUpc: string;
   itemNo: string | null;
   description: string | null;
   division: string | null;
   category: string | null;
   discontinuedDate: string | null;
-  sourceFileId: string | null;
-  createdAt: string;
-  updatedAt: string;
+  source: "list" | "vendor_file";
+  /** The status text the vendor's own file used (e.g. "End of Life (EOL)"), for vendor-file items still flagged. */
+  vendorPhase: string | null;
   revivedAt: string | null;
-  revivedBy: string | null;
-  revivedDiscontinuedDate: string | null;
-  revivedByName?: string | null;
-  /** Miva products whose GTIN matches, from the latest catalog snapshot. Empty = not in Miva (or no snapshot). */
+  revivedByName: string | null;
+  /** Miva products matching the identifier, from the latest catalog snapshot. Empty = not in Miva (or no snapshot). */
   miva: { productCode: string; productName: string; simpleInventory: string; dsInvMgt: string; active: string | null }[];
-  /** What the latest Olliix run had for this UPC. Empty = not in that run (or no run yet). */
+  /** What the vendor's latest run had for this identifier. Empty = not in that run (or no run yet). */
   lastRun: {
     productCode: string | null;
     vendorQty: string | null;
@@ -635,7 +639,17 @@ export interface DiscontinuedItem {
   }[];
 }
 
+export interface DiscontinuedVendorOption {
+  vendorKey: string;
+  vendorLabel: string;
+  /** True for the vendor whose separate discontinued-items file we receive (Olliix). */
+  hasList: boolean;
+  discontinuedThreshold: number | null;
+}
+
 export interface DiscontinuedListPageData {
+  vendors: DiscontinuedVendorOption[];
+  vendor: DiscontinuedVendorOption | null;
   items: DiscontinuedItem[];
   mivaSnapshot: { fileId: string; filename: string; uploadedAt: string; site: string | null } | null;
   latestRun: { id: string; runDate: string; createdAt: string } | null;

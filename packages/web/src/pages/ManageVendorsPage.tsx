@@ -127,6 +127,57 @@ function StockWordsFields({
   );
 }
 
+/** The columnMapping status fields; both undefined when no status column is set, so other vendors' mappings are unchanged. */
+function buildStatus(statusColumn: string, discontinuedWords: string) {
+  const column = statusColumn.trim();
+  if (!column) return { statusColumn: undefined, discontinuedStatusWords: undefined };
+  const words = splitWords(discontinuedWords);
+  return { statusColumn: column, discontinuedStatusWords: words.length > 0 ? words : undefined };
+}
+
+/** Optional status column (the vendor's own Active / Discontinued value), used with the Discontinued threshold. */
+function StatusFields({
+  statusColumn,
+  discontinuedWords,
+  setStatusColumn,
+  setDiscontinuedWords,
+}: {
+  statusColumn: string;
+  discontinuedWords: string;
+  setStatusColumn: (v: string) => void;
+  setDiscontinuedWords: (v: string) => void;
+}) {
+  return (
+    <>
+      <label>
+        Status column name (optional)
+        <br />
+        <input value={statusColumn} onChange={(e) => setStatusColumn(e.target.value)} placeholder="Status" style={{ width: "100%" }} />
+        <FieldHint>
+          For files with a product status column (for example Active / Discontinued). Discontinued products go No Longer Available
+          below the Discontinued threshold, the same as Gobi&apos;s Product Phase, and show on Settings &gt; Discontinued List. Needs a
+          Discontinued threshold to have any effect.
+        </FieldHint>
+      </label>
+      <label>
+        Discontinued status words (optional)
+        <br />
+        <input
+          value={discontinuedWords}
+          onChange={(e) => setDiscontinuedWords(e.target.value)}
+          placeholder="Discontinued, Closeout"
+          style={{ width: "100%" }}
+          disabled={statusColumn.trim() === ""}
+        />
+        <FieldHint>
+          Comma-separated status values that mean discontinued (case and spaces ignored). Leave empty to use anything containing
+          &quot;discontinued&quot;, &quot;end of life&quot; or &quot;EOL&quot;. Every other value counts as active.
+        </FieldHint>
+      </label>
+    </>
+  );
+}
+
 /** Edit form for any vendor, any file_shape (shown inside VendorEditModal). columnMapping fields only show for simple_csv vendors. */
 function EditVendorForm({ vendor, onDone, onCancel }: { vendor: VendorConfig; onDone: () => void; onCancel: () => void }) {
   const [vendorLabel, setVendorLabel] = useState(vendor.vendorLabel);
@@ -145,6 +196,8 @@ function EditVendorForm({ vendor, onDone, onCancel }: { vendor: VendorConfig; on
   const [quantityColumn, setQuantityColumn] = useState(vendor.columnMapping?.quantityColumn ?? "");
   const [inStockWords, setInStockWords] = useState((vendor.columnMapping?.stockTextValues?.inStock ?? []).join(", "));
   const [outOfStockWords, setOutOfStockWords] = useState((vendor.columnMapping?.stockTextValues?.outOfStock ?? []).join(", "));
+  const [statusColumn, setStatusColumn] = useState(vendor.columnMapping?.statusColumn ?? "");
+  const [discontinuedWords, setDiscontinuedWords] = useState((vendor.columnMapping?.discontinuedStatusWords ?? []).join(", "));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Stored separately from the vendor record (it carries the vendor's access key), so it loads on its own.
@@ -187,6 +240,7 @@ function EditVendorForm({ vendor, onDone, onCancel }: { vendor: VendorConfig; on
                 descriptionColumn: descriptionColumn || undefined,
                 quantityColumn,
                 stockTextValues: buildStockText(inStockWords, outOfStockWords),
+                ...buildStatus(statusColumn, discontinuedWords),
               },
             }
           : {}),
@@ -378,6 +432,12 @@ function EditVendorForm({ vendor, onDone, onCancel }: { vendor: VendorConfig; on
             setInStockWords={setInStockWords}
             setOutOfStockWords={setOutOfStockWords}
           />
+          <StatusFields
+            statusColumn={statusColumn}
+            discontinuedWords={discontinuedWords}
+            setStatusColumn={setStatusColumn}
+            setDiscontinuedWords={setDiscontinuedWords}
+          />
         </div>
       )}
 
@@ -418,6 +478,8 @@ function AddVendorForm({
   const [quantityColumn, setQuantityColumn] = useState("");
   const [inStockWords, setInStockWords] = useState("");
   const [outOfStockWords, setOutOfStockWords] = useState("");
+  const [statusColumn, setStatusColumn] = useState("");
+  const [discontinuedWords, setDiscontinuedWords] = useState("");
   const [pluginFilename, setPluginFilename] = useState("");
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -447,6 +509,7 @@ function AddVendorForm({
                 descriptionColumn: descriptionColumn || undefined,
                 quantityColumn,
                 stockTextValues: buildStockText(inStockWords, outOfStockWords),
+                ...buildStatus(statusColumn, discontinuedWords),
               },
             }
           : { ...common, fileShape: "plugin", pluginFilename };
@@ -587,6 +650,12 @@ function AddVendorForm({
               outOfStockWords={outOfStockWords}
               setInStockWords={setInStockWords}
               setOutOfStockWords={setOutOfStockWords}
+            />
+            <StatusFields
+              statusColumn={statusColumn}
+              discontinuedWords={discontinuedWords}
+              setStatusColumn={setStatusColumn}
+              setDiscontinuedWords={setDiscontinuedWords}
             />
           </div>
         )}

@@ -77,7 +77,7 @@ export default function SettingsPage() {
             <PackageX size={24} />
           </div>
           <h3>Discontinued List</h3>
-          <p>See every product Olliix has discontinued, and bring back any that return so runs stop marking them No Longer Available.</p>
+          <p>See every product a vendor has discontinued (Olliix, Gobi and any vendor with a status column), and bring back any that return.</p>
         </Link>
         <Link to="/settings/clear-data" className="card settings-tile">
           <div className="settings-tile-icon">
