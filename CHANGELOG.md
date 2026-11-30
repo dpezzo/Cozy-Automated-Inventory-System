@@ -2,6 +2,14 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-11-29 - Discontinued List: select several items at once
+
+### Why
+Cale and Darren may need to bring back (or undo) several items together; one button per row meant one confirm per item.
+
+### Added
+- Discontinued List (admins): a checkbox per row plus a select-all header checkbox (all rows currently shown), like Run Review. "Bring back selected (n)" and "Undo selected (n)" act on the selected rows that are currently shown, with one confirm for the whole group, a "Saving x of y" progress note, and a list of any item that failed. Single-row buttons still work and still confirm first. Client-side loop over the existing `PUT /discontinued-items/:vendorKey/:key/brought-back` route, so each item still gets its own audit entry.
+
 ## 2026-11-29 - Discontinued List for every vendor; status column for simple CSV vendors
 
 ### Why

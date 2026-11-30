@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { PackageX, Inbox } from "lucide-react";
+import { PackageX, Inbox, Undo2, RotateCcw } from "lucide-react";
 import { api, type DiscontinuedItem, type DiscontinuedListPageData } from "../api";
 import { useAuth } from "../AuthContext";
 import { InstructionsCard } from "../components/InstructionsCard";
@@ -110,13 +110,18 @@ export default function DiscontinuedListPage() {
   const [show, setShow] = useState<Show>("listed");
   const [onlyInMiva, setOnlyInMiva] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkProgress, setBulkProgress] = useState<string | null>(null);
 
   useEffect(() => {
     setLoading(true);
     setError(null);
     api
       .listDiscontinuedItems(requestedVendor)
-      .then(setData)
+      .then((d) => {
+        setData(d);
+        setSelected(new Set());
+      })
       .catch((err) => setError(friendlyError(err, "Failed to load the discontinued list.")))
       .finally(() => setLoading(false));
   }, [requestedVendor]);
@@ -142,29 +147,75 @@ export default function DiscontinuedListPage() {
     });
   }, [items, search, show, onlyInMiva]);
 
-  async function setBroughtBack(item: DiscontinuedItem, broughtBack: boolean) {
-    if (!vendor) return;
-    const label = item.itemNo ?? item.normalizedUpc;
-    const lowStock = threshold !== null ? `fewer than ${threshold}` : "low stock";
-    const comesBack =
-      item.source === "list"
-        ? `It goes back on the list on its own if ${vendorLabel} discontinues it again with a newer date.`
-        : `This holds even while ${vendorLabel}'s file still calls it discontinued. Click Undo to follow ${vendorLabel}'s status again.`;
-    const question = broughtBack
-      ? `Bring back ${label}?\n\nRuns will stop treating it as discontinued, so ${lowStock} in ${vendorLabel}'s file shows as SOLD OUT instead of No Longer Available. ${comesBack}\n\nThis does not change anything in Miva.`
-      : `Undo bringing back ${label}?\n\nRuns will treat it as discontinued again (No Longer Available when ${vendorLabel} has ${lowStock}).`;
-    if (!window.confirm(question)) return;
-    setBusyKey(item.normalizedUpc);
+  const lowStock = threshold !== null ? `fewer than ${threshold}` : "low stock";
+
+  /** Confirm text for one item or several; the "comes back" rule differs by where the item came from. */
+  function confirmText(targets: DiscontinuedItem[], broughtBack: boolean): string {
+    const one = targets.length === 1;
+    const what = one ? (targets[0]!.itemNo ?? targets[0]!.normalizedUpc) : `these ${targets.length} items`;
+    const it = one ? "it" : "them";
+    if (!broughtBack) {
+      return `Undo bringing back ${what}?\n\nRuns will treat ${it} as discontinued again (No Longer Available when ${vendorLabel} has ${lowStock}).`;
+    }
+    const notes: string[] = [];
+    if (targets.some((t) => t.source === "list")) {
+      notes.push(`Items from ${vendorLabel}'s discontinued list go back on the list on their own if ${vendorLabel} discontinues them again with a newer date.`);
+    }
+    if (targets.some((t) => t.source !== "list")) {
+      notes.push(`Items flagged by ${vendorLabel}'s own file stay brought back, even while the file still calls them discontinued, until you click Undo.`);
+    }
+    return `Bring back ${what}?\n\nRuns will stop treating ${it} as discontinued, so ${lowStock} in ${vendorLabel}'s file shows as SOLD OUT instead of No Longer Available. ${notes.join(" ")}\n\nThis does not change anything in Miva.`;
+  }
+
+  /** Bring back (or undo) one or more items after a single confirm, then reload the list. */
+  async function applyBroughtBack(targets: DiscontinuedItem[], broughtBack: boolean) {
+    if (!vendor || targets.length === 0) return;
+    if (!window.confirm(confirmText(targets, broughtBack))) return;
+    setBusyKey(targets.length === 1 ? targets[0]!.normalizedUpc : "bulk");
     setError(null);
+    const failed: string[] = [];
     try {
-      await api.setDiscontinuedItemBroughtBack(vendor.vendorKey, item.normalizedUpc, broughtBack);
+      for (let n = 0; n < targets.length; n++) {
+        const t = targets[n]!;
+        if (targets.length > 1) setBulkProgress(`Saving ${n + 1} of ${targets.length}...`);
+        try {
+          await api.setDiscontinuedItemBroughtBack(vendor.vendorKey, t.normalizedUpc, broughtBack);
+        } catch (err) {
+          console.error(err);
+          failed.push(t.itemNo ?? t.normalizedUpc);
+        }
+      }
       setData(await api.listDiscontinuedItems(vendor.vendorKey));
+      setSelected(new Set());
+      if (failed.length > 0) {
+        setError(`${failed.length} of ${targets.length} could not be updated: ${failed.join(", ")}. Please try again.`);
+      }
     } catch (err) {
       console.error(err);
-      setError(friendlyError(err, "Failed to update the item."));
+      setError(friendlyError(err, "Failed to update the items."));
     } finally {
       setBusyKey(null);
+      setBulkProgress(null);
     }
+  }
+
+  // Bulk actions only touch selected rows that are currently shown, so a hidden selection never changes.
+  const selectedShown = filtered.filter((i) => selected.has(i.normalizedUpc));
+  const selectedListed = selectedShown.filter((i) => i.revivedAt === null);
+  const selectedBroughtBack = selectedShown.filter((i) => i.revivedAt !== null);
+  const allShownSelected = filtered.length > 0 && filtered.every((i) => selected.has(i.normalizedUpc));
+
+  function toggleSelect(key: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  function toggleSelectAllShown() {
+    setSelected(allShownSelected ? new Set() : new Set(filtered.map((i) => i.normalizedUpc)));
   }
 
   // Fills the rest of the viewport, same technique as the Activity Log and Run History tables.
@@ -187,7 +238,7 @@ export default function DiscontinuedListPage() {
     };
   }, []);
 
-  const columns = isAdmin ? 9 : 8;
+  const columns = isAdmin ? 10 : 8;
   const snapshot = data?.mivaSnapshot ?? null;
   const latestRun = data?.latestRun ?? null;
   const vendors = data?.vendors ?? [];
@@ -203,7 +254,7 @@ export default function DiscontinuedListPage() {
         steps={[
           "Pick the vendor at the top.",
           "The Miva column shows what the store has today (from the latest catalog snapshot); the Latest run column shows the vendor's quantity and what the hub proposed in its most recent run.",
-          "If a discontinued product is coming back (the vendor restocked it, or you reactivated it in Miva), click Bring back so runs stop proposing No Longer Available for it.",
+          "If a discontinued product is coming back (the vendor restocked it, or you reactivated it in Miva), click Bring back so runs stop proposing No Longer Available for it. To do several at once, tick their boxes (or the box at the top to select everything shown) and use Bring back selected or Undo selected.",
           "Bringing an item back changes nothing in Miva by itself. Undo puts it straight back.",
           "Olliix list items return to the list on their own if Olliix discontinues them again with a newer date. Items flagged by a vendor's own file stay brought back until you click Undo.",
         ]}
@@ -276,12 +327,42 @@ export default function DiscontinuedListPage() {
           />
           <span style={{ marginLeft: "auto", color: "var(--muted)" }}>
             Showing {filtered.length} of {items.length}
+            {isAdmin && selectedShown.length > 0 && ` · ${selectedShown.length} selected`}
           </span>
         </div>
+        {isAdmin && selectedShown.length > 0 && (
+          <div className="toolbar" style={{ marginBottom: 8 }}>
+            {selectedListed.length > 0 && (
+              <button className="success" onClick={() => applyBroughtBack(selectedListed, true)} disabled={busyKey !== null}>
+                <RotateCcw size={16} /> Bring back selected ({selectedListed.length})
+              </button>
+            )}
+            {selectedBroughtBack.length > 0 && (
+              <button onClick={() => applyBroughtBack(selectedBroughtBack, false)} disabled={busyKey !== null}>
+                <Undo2 size={16} /> Undo selected ({selectedBroughtBack.length})
+              </button>
+            )}
+            <button onClick={() => setSelected(new Set())} disabled={busyKey !== null}>
+              Clear selection
+            </button>
+            {bulkProgress && <span style={{ color: "var(--muted)" }}>{bulkProgress}</span>}
+          </div>
+        )}
         <div className="table-scroll" ref={scrollRef} style={{ height: tableHeight, maxHeight: tableHeight }}>
           <table>
             <thead>
               <tr>
+                {isAdmin && (
+                  <th>
+                    <input
+                      type="checkbox"
+                      checked={allShownSelected}
+                      onChange={toggleSelectAllShown}
+                      disabled={filtered.length === 0 || busyKey !== null}
+                      title="Select all items currently shown"
+                    />
+                  </th>
+                )}
                 <th>Item No</th>
                 <th>UPC / SKU</th>
                 <th>Description</th>
@@ -296,6 +377,16 @@ export default function DiscontinuedListPage() {
             <tbody>
               {filtered.map((i) => (
                 <tr key={i.normalizedUpc}>
+                  {isAdmin && (
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={selected.has(i.normalizedUpc)}
+                        onChange={() => toggleSelect(i.normalizedUpc)}
+                        disabled={busyKey !== null}
+                      />
+                    </td>
+                  )}
                   <td>{i.itemNo ?? "-"}</td>
                   <td>{i.normalizedUpc}</td>
                   <td>{i.description ?? "-"}</td>
@@ -325,11 +416,11 @@ export default function DiscontinuedListPage() {
                   {isAdmin && (
                     <td>
                       {i.revivedAt === null ? (
-                        <button onClick={() => setBroughtBack(i, true)} disabled={busyKey !== null}>
+                        <button onClick={() => applyBroughtBack([i], true)} disabled={busyKey !== null}>
                           {busyKey === i.normalizedUpc ? "Saving..." : "Bring back"}
                         </button>
                       ) : (
-                        <button onClick={() => setBroughtBack(i, false)} disabled={busyKey !== null}>
+                        <button onClick={() => applyBroughtBack([i], false)} disabled={busyKey !== null}>
                           {busyKey === i.normalizedUpc ? "Saving..." : "Undo"}
                         </button>
                       )}
