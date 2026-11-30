@@ -306,6 +306,25 @@ export default function DiscontinuedListPage() {
             </p>
           </>
         )}
+        {isAdmin && (
+          // Always rendered (buttons just disable) so ticking a box never shifts the table under the mouse.
+          <div className="toolbar" style={{ marginBottom: 8 }}>
+            <button
+              className="success"
+              onClick={() => applyBroughtBack(selectedListed, true)}
+              disabled={busyKey !== null || selectedListed.length === 0}
+            >
+              <RotateCcw size={16} /> Bring back selected ({selectedListed.length})
+            </button>
+            <button onClick={() => applyBroughtBack(selectedBroughtBack, false)} disabled={busyKey !== null || selectedBroughtBack.length === 0}>
+              <Undo2 size={16} /> Undo selected ({selectedBroughtBack.length})
+            </button>
+            <button onClick={() => setSelected(new Set())} disabled={busyKey !== null || selectedShown.length === 0}>
+              Clear selection
+            </button>
+            {bulkProgress && <span style={{ color: "var(--muted)" }}>{bulkProgress}</span>}
+          </div>
+        )}
         <div className="filters">
           <label>
             Show{" "}
@@ -326,28 +345,8 @@ export default function DiscontinuedListPage() {
             style={{ width: 340 }}
           />
           <span style={{ marginLeft: "auto", color: "var(--muted)" }}>
-            Showing {filtered.length} of {items.length}
-            {isAdmin && selectedShown.length > 0 && ` · ${selectedShown.length} selected`}
-          </span>
+            Showing {filtered.length} of {items.length}          </span>
         </div>
-        {isAdmin && selectedShown.length > 0 && (
-          <div className="toolbar" style={{ marginBottom: 8 }}>
-            {selectedListed.length > 0 && (
-              <button className="success" onClick={() => applyBroughtBack(selectedListed, true)} disabled={busyKey !== null}>
-                <RotateCcw size={16} /> Bring back selected ({selectedListed.length})
-              </button>
-            )}
-            {selectedBroughtBack.length > 0 && (
-              <button onClick={() => applyBroughtBack(selectedBroughtBack, false)} disabled={busyKey !== null}>
-                <Undo2 size={16} /> Undo selected ({selectedBroughtBack.length})
-              </button>
-            )}
-            <button onClick={() => setSelected(new Set())} disabled={busyKey !== null}>
-              Clear selection
-            </button>
-            {bulkProgress && <span style={{ color: "var(--muted)" }}>{bulkProgress}</span>}
-          </div>
-        )}
         <div className="table-scroll" ref={scrollRef} style={{ height: tableHeight, maxHeight: tableHeight }}>
           <table>
             <thead>
