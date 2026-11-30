@@ -609,35 +609,22 @@ function reconcileCore(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
     // made that call in Miva.
     const alreadyDiscontinued = (current.simpleInventory ?? "").trim() === "NO LONGER AVAILABLE";
 
-    // Phase-aware vendors (config.discontinuedThreshold set): a live product that has
-    // dropped out of the vendor's file entirely is proposed as NLA, but only as a
-    // WARNING a person must explicitly approve -- never a silent or bulk-approvable
-    // change. Every other vendor keeps the original hard block (DEV-001 above).
-    // With a discontinued list (Olliix) that proposal is limited to products the list names.
-    const onDiscontinuedList =
-      (options.discontinuedUpcs === undefined || options.discontinuedUpcs.has(normalized.normalized)) &&
-      !(options.broughtBackKeys?.has(normalized.normalized) ?? false);
-    if (!alreadyDiscontinued && config.discontinuedThreshold !== undefined && onDiscontinuedList) {
-      const proposedNla = computeProposedManagedValues("NLA", null, { feedExcluded: (current.dsInvMgt ?? "").trim() === DS_INV_MGT_NO_FEED });
-      results.push({
-        sourceRowNumber: null,
-        itemNo: null,
-        rawUpc: getMivaIdentifierRaw(row),
-        normalizedUpc: normalized.normalized,
-        description: null,
-        productCode: row.productCode,
-        matchOutcome: "MISSING - REVIEW REQUIRED",
-        reviewClass: "WARNING",
-        warningCodes: ["MISSING_FROM_VENDOR_PROPOSED_NLA"],
-        blockerCodes: [],
-        totalQtyRaw: null,
-        expectedDate: null,
-        expectedDateSources: [],
-        current,
-        proposed: proposedNla,
-        changed: !managedValuesEqual(current, proposedNla),
-        isEligibleForApproval: true,
-      });
+    // A live product (Dropship Inventory Management 1 or 2; blank is skipped above and 3
+    // never reaches reconcile) that has dropped out of the vendor's file is proposed as
+    // NLA for every vendor, but only as a WARNING a person must approve row by row --
+    // never a silent or bulk-approvable change (Darren, 2026-11-30; replaces the
+    // original DEV-001 hard block). The warning code says whether the vendor itself
+    // also called it discontinued (phase-aware vendor, and on the list where the vendor
+    // sends one) or it simply vanished. A brought-back product keeps the hard block:
+    // someone has said it's active, so vanishing from the file needs a human look.
+    const broughtBack = options.broughtBackKeys?.has(normalized.normalized) ?? false;
+    if (!alreadyDiscontinued && !broughtBack) {
+      const vendorSaysDiscontinued =
+        config.discontinuedThreshold !== undefined &&
+        (options.discontinuedUpcs === undefined || options.discontinuedUpcs.has(normalized.normalized));
+      results.push(
+        missingProposedNlaRow(row, getMivaIdentifierRaw(row), normalized.normalized, current, vendorSaysDiscontinued),
+      );
       continue;
     }
 
@@ -678,6 +665,41 @@ type CombinedResolution =
   | { kind: "ambiguous"; candidates: MivaRawRow[] }
   | { kind: "excluded"; candidates: MivaRawRow[] }
   | { kind: "none" };
+
+/**
+ * Pass 2 row for a live Miva product missing from the vendor's file: proposes NO LONGER
+ * AVAILABLE as a WARNING (row-by-row approval only, never "Approve all clean").
+ * MISSING_FROM_VENDOR_PROPOSED_NLA when the vendor also says it's discontinued;
+ * MISSING_FROM_VENDOR_UNCONFIRMED_NLA when it just vanished from the file.
+ */
+function missingProposedNlaRow(
+  row: MivaRawRow,
+  rawIdentifier: string | null,
+  normalizedKey: string | null,
+  current: Partial<ManagedValues>,
+  vendorSaysDiscontinued: boolean,
+): ReconciliationRow {
+  const proposed = computeProposedManagedValues("NLA", null, { feedExcluded: (current.dsInvMgt ?? "").trim() === DS_INV_MGT_NO_FEED });
+  return {
+    sourceRowNumber: null,
+    itemNo: null,
+    rawUpc: rawIdentifier,
+    normalizedUpc: normalizedKey,
+    description: null,
+    productCode: row.productCode,
+    matchOutcome: "MISSING - REVIEW REQUIRED",
+    reviewClass: "WARNING",
+    warningCodes: [vendorSaysDiscontinued ? "MISSING_FROM_VENDOR_PROPOSED_NLA" : "MISSING_FROM_VENDOR_UNCONFIRMED_NLA"],
+    blockerCodes: [],
+    totalQtyRaw: null,
+    expectedDate: null,
+    expectedDateSources: [],
+    current,
+    proposed,
+    changed: !managedValuesEqual(current, proposed),
+    isEligibleForApproval: true,
+  };
+}
 
 function candidatesOf(lookup: MivaLookup): MivaRawRow[] {
   if (lookup.status === "unique") return [lookup.match];
@@ -948,12 +970,26 @@ function reconcileDual(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
 
     const current = currentValuesFromMiva(row);
     const alreadyDiscontinued = (current.simpleInventory ?? "").trim() === "NO LONGER AVAILABLE";
+    const gtinKey = normalizeGtin(row.gtinRaw).normalized;
+    const mpnKey = normalizeSku(row.mpnRaw).normalized;
+
+    // Same rule as the single-identifier pass 2: missing live products are proposed NLA as
+    // a row-by-row WARNING unless someone brought them back.
+    const keys = [gtinKey, mpnKey].filter((k): k is string => k !== null);
+    const broughtBack = keys.some((k) => options.broughtBackKeys?.has(k) ?? false);
+    if (!alreadyDiscontinued && !broughtBack) {
+      const vendorSaysDiscontinued =
+        config.discontinuedThreshold !== undefined &&
+        (options.discontinuedUpcs === undefined || keys.some((k) => options.discontinuedUpcs!.has(k)));
+      results.push(missingProposedNlaRow(row, row.gtinRaw ?? row.mpnRaw, gtinKey ?? mpnKey ?? null, current, vendorSaysDiscontinued));
+      continue;
+    }
 
     results.push({
       sourceRowNumber: null,
       itemNo: null,
       rawUpc: row.gtinRaw ?? row.mpnRaw,
-      normalizedUpc: (normalizeGtin(row.gtinRaw).normalized ?? normalizeSku(row.mpnRaw).normalized) ?? null,
+      normalizedUpc: (gtinKey ?? mpnKey) ?? null,
       description: null,
       productCode: row.productCode,
       matchOutcome: "MISSING - REVIEW REQUIRED",

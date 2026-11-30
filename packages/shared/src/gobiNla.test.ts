@@ -192,10 +192,21 @@ describe("reconcile: live Gobi product missing from the vendor file", () => {
     expect(rows[0]!.isEligibleForApproval).toBe(false);
   });
 
-  it("keeps the original hard block for vendors that have not opted in to NLA handling", () => {
+  it("proposes NLA as an unconfirmed warning for vendors without discontinued handling too", () => {
     const { rows } = reconcile([], [mivaGobi({ brandRaw: "Mobile Warming" })], { config: VENDOR_REGISTRY.fieldsheer, runDate: RUN_DATE });
-    expect(rows[0]!.reviewClass).toBe("BLOCKED");
-    expect(rows[0]!.blockerCodes).toEqual(["MISSING_FROM_VENDOR"]);
+    expect(rows[0]!.reviewClass).toBe("WARNING");
+    expect(rows[0]!.warningCodes).toEqual(["MISSING_FROM_VENDOR_UNCONFIRMED_NLA"]);
+    expect(rows[0]!.proposed.simpleInventory).toBe("NO LONGER AVAILABLE");
+    expect(rows[0]!.isEligibleForApproval).toBe(true);
+  });
+
+  it("keeps Shopping-feed exclusion (2) when proposing NLA for a missing product", () => {
+    const { rows } = reconcile([], [mivaGobi({ brandRaw: "Mobile Warming", currentDsInvMgt: "2" })], {
+      config: VENDOR_REGISTRY.fieldsheer,
+      runDate: RUN_DATE,
+    });
+    expect(rows[0]!.reviewClass).toBe("WARNING");
+    expect(rows[0]!.proposed.dsInvMgt).toBe("2");
   });
 });
 

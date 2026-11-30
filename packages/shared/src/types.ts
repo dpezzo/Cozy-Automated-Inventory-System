@@ -105,7 +105,9 @@ export type WarningCode =
   /** The vendor file's lifecycle/phase text was non-blank but not recognizable as Active, End of Life, or Discontinued -- the row is treated as Active (normal stock rules) and flagged so a new/misspelled phase value never silently changes behavior. */
   | "UNRECOGNIZED_PRODUCT_PHASE"
   /** A live (not already NO LONGER AVAILABLE) Miva product for a phase-aware vendor that no longer appears in the vendor's file at all. Approving it sets NLA. */
-  | "MISSING_FROM_VENDOR_PROPOSED_NLA";
+  | "MISSING_FROM_VENDOR_PROPOSED_NLA"
+  /** A live Miva product (Dropship Inventory Management 1 or 2) that no longer appears in the vendor's file, where the vendor has NOT said it's discontinued (no phase, or not on its discontinued list). Proposed NLA, approved row by row. */
+  | "MISSING_FROM_VENDOR_UNCONFIRMED_NLA";
 
 export type BlockerCode =
   | "BLANK_UPC"

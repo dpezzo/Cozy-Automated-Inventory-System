@@ -138,7 +138,14 @@ export function compareWithLegacy(
   for (const row of sortForReview(reconciliation)) {
     const legacy = findLegacyRow(index, row);
 
-    if (row.blockerCodes.includes("MISSING_FROM_OLLIIX")) {
+    // DEV-001: legacy discontinued a missing product immediately. The app first hard-blocked it,
+    // and since 2026-11-30 proposes NLA as a row-by-row warning instead; either way it still
+    // needs a person, so it remains the same approved deviation.
+    if (
+      row.blockerCodes.includes("MISSING_FROM_OLLIIX") ||
+      row.warningCodes.includes("MISSING_FROM_VENDOR_UNCONFIRMED_NLA") ||
+      row.warningCodes.includes("MISSING_FROM_VENDOR_PROPOSED_NLA")
+    ) {
       results.push({
         sourceRowNumber: row.sourceRowNumber,
         productCode: row.productCode,

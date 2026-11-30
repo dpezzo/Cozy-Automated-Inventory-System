@@ -69,16 +69,33 @@ describe("reconcile: Olliix discontinued list overlay", () => {
     expect(missing.proposed.simpleInventory).toBe("NO LONGER AVAILABLE");
   });
 
-  it("an unlisted live product missing from the feed keeps the original hard block", () => {
+  it("an unlisted live product missing from the feed is still proposed NLA as a warning, flagged as unconfirmed", () => {
     const rows = run([feedRow(OTHER_UPC, "50")], [miva(OTHER_UPC), miva("111111111111", { productCode: "unlisted-missing" })], listed);
     const missing = rows.find((r) => r.productCode === "unlisted-missing")!;
-    expect(missing.reviewClass).toBe("BLOCKED");
-    expect(missing.blockerCodes).toContain("MISSING_FROM_OLLIIX");
+    expect(missing.reviewClass).toBe("WARNING");
+    expect(missing.warningCodes).toEqual(["MISSING_FROM_VENDOR_UNCONFIRMED_NLA"]);
+    expect(missing.blockerCodes).toEqual([]);
+    expect(missing.proposed.simpleInventory).toBe("NO LONGER AVAILABLE");
+    expect(missing.isEligibleForApproval).toBe(true);
   });
 
-  it("an empty list behaves like no discontinued handling at all for missing products", () => {
+  it("with an empty list, a missing product is unconfirmed (the list doesn't name it)", () => {
     const rows = run([feedRow(OTHER_UPC, "50")], [miva(OTHER_UPC), miva(LISTED_UPC, { productCode: "listed-missing" })], new Set());
-    expect(rows.find((r) => r.productCode === "listed-missing")!.reviewClass).toBe("BLOCKED");
+    const missing = rows.find((r) => r.productCode === "listed-missing")!;
+    expect(missing.reviewClass).toBe("WARNING");
+    expect(missing.warningCodes).toEqual(["MISSING_FROM_VENDOR_UNCONFIRMED_NLA"]);
+  });
+
+  it("a brought-back product missing from the feed keeps the hard block", () => {
+    const rows = reconcile([feedRow(OTHER_UPC, "50")], [miva(OTHER_UPC), miva(LISTED_UPC, { productCode: "revived-missing" })], {
+      config: OLLIIX,
+      runDate: RUN_DATE,
+      discontinuedUpcs: listed,
+      broughtBackKeys: new Set([LISTED_UPC]),
+    }).rows;
+    const missing = rows.find((r) => r.productCode === "revived-missing")!;
+    expect(missing.reviewClass).toBe("BLOCKED");
+    expect(missing.blockerCodes).toContain("MISSING_FROM_OLLIIX");
   });
 
   it("does nothing when the vendor has no discontinued threshold, even if a list is supplied", () => {

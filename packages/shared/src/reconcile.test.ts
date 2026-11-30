@@ -41,16 +41,19 @@ function mivaRow(overrides: Partial<MivaRawRow>): MivaRawRow {
 }
 
 describe("reconcile: Miva products missing from Olliix", () => {
-  it("flags a missing product as BLOCKED/MISSING - REVIEW REQUIRED when it is not already discontinued", () => {
+  it("proposes NLA for a missing live product as a WARNING (row-by-row approval) when it is not already discontinued", () => {
     const { rows } = reconcile([], [mivaRow({ currentSimpleInventory: "IN STOCK" })], {
       config: OLLIIX_RULE_CONFIG,
       runDate: RUN_DATE,
+      discontinuedUpcs: new Set(),
     });
     expect(rows).toHaveLength(1);
     expect(rows[0]!.matchOutcome).toBe("MISSING - REVIEW REQUIRED");
-    expect(rows[0]!.reviewClass).toBe("BLOCKED");
-    expect(rows[0]!.blockerCodes).toEqual(["MISSING_FROM_OLLIIX"]);
-    expect(rows[0]!.isEligibleForApproval).toBe(false);
+    expect(rows[0]!.reviewClass).toBe("WARNING");
+    expect(rows[0]!.warningCodes).toEqual(["MISSING_FROM_VENDOR_UNCONFIRMED_NLA"]);
+    expect(rows[0]!.blockerCodes).toEqual([]);
+    expect(rows[0]!.proposed.simpleInventory).toBe("NO LONGER AVAILABLE");
+    expect(rows[0]!.isEligibleForApproval).toBe(true);
   });
 
   it("treats an already-discontinued missing product as UNCHANGED, not a review-required exception", () => {
@@ -74,8 +77,9 @@ describe("reconcile: Miva products missing from Olliix", () => {
       config: OLLIIX_RULE_CONFIG,
       runDate: RUN_DATE,
     });
-    expect(rows[0]!.reviewClass).toBe("BLOCKED");
-    expect(rows[0]!.blockerCodes).toEqual(["MISSING_FROM_OLLIIX"]);
+    // SOLD OUT is still live: proposed NLA for review, not skipped as already discontinued.
+    expect(rows[0]!.reviewClass).toBe("WARNING");
+    expect(rows[0]!.proposed.simpleInventory).toBe("NO LONGER AVAILABLE");
   });
 
   it("still matches the same product when it reappears in Olliix, but flags it for review since Miva already shows it discontinued", () => {
@@ -369,5 +373,13 @@ describe("reconcile: matchStrategy upc-or-sku", () => {
     const { rows } = reconcile([], [mivaRow({})], { config: DUAL_CONFIG, runDate: RUN_DATE });
     expect(rows).toHaveLength(1);
     expect(rows[0]!.matchOutcome).toBe("MISSING - REVIEW REQUIRED");
+    expect(rows[0]!.reviewClass).toBe("WARNING");
+    expect(rows[0]!.warningCodes).toEqual(["MISSING_FROM_VENDOR_UNCONFIRMED_NLA"]);
+    expect(rows[0]!.proposed.simpleInventory).toBe("NO LONGER AVAILABLE");
+  });
+
+  it("keeps the hard block for a missing product someone brought back (matched on either identifier)", () => {
+    const { rows } = reconcile([], [mivaRow({})], { config: DUAL_CONFIG, runDate: RUN_DATE, broughtBackKeys: new Set(["MPN-999"]) });
+    expect(rows[0]!.reviewClass).toBe("BLOCKED");
   });
 });

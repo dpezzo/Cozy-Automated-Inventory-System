@@ -2,6 +2,19 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-11-30 - Missing-from-vendor products: Warning proposing NLA instead of Blocked
+
+### Why
+Live Miva products (Dropship Inventory Management 1 or 2) that vanished from a vendor's file were BLOCKED (MISSING_FROM_OLLIIX / MISSING_FROM_VENDOR) and could not be approved, even though the usual fix is to mark them No Longer Available. Darren asked for them to be a Warning instead, for every vendor.
+
+### Changed
+- `shared/reconcile.ts` pass 2 (single-identifier and "Both"/upc-or-sku paths): a missing live product, not already NO LONGER AVAILABLE, now gets a WARNING row proposing NLA (Shopping-feed exclusion 2 kept), approvable row by row only. New helper `missingProposedNlaRow`.
+- Warning codes: `MISSING_FROM_VENDOR_PROPOSED_NLA` when the vendor also says it's discontinued (Discontinued threshold set, and on the discontinued list where the vendor sends one); new `MISSING_FROM_VENDOR_UNCONFIRMED_NLA` otherwise. Both in the vendor exception report's "Missing from vendor file" bucket.
+- A brought-back product (Discontinued List) that goes missing keeps the hard block, since someone explicitly said it's active.
+- Already NO LONGER AVAILABLE products stay UNCHANGED, blank Dropship Inventory Management stays excluded, and 3 is still ignored, as before.
+- `legacyCompare.ts`: the new warning rows still count as approved deviation DEV-001 (legacy discontinued immediately; the app needs a person to approve).
+- Frozen fixture: SYN-022 added to `KNOWN_FIXTURE_DIVERGENCES` in `fixture.test.ts` (frozen CSVs not edited, per the bundle's README); unit tests updated, plus new tests for brought-back missing rows, Shopping-feed exclusion, and the "Both" path.
+
 ## 2026-11-29 - Discontinued List: select several items at once
 
 ### Why

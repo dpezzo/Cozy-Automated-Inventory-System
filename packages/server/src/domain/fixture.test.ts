@@ -2,8 +2,8 @@ import { describe, it, expect, beforeAll, vi } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { parse } from "csv-parse/sync";
-import type { ReconciliationRow } from "@cozywinters/shared";
-import { toExceptionRows, toUpdateBatchRows, toRollbackBatchRows, compareWithLegacy, verifyPostImport, VENDOR_REGISTRY } from "@cozywinters/shared";
+import type { ManagedValues, ReconciliationRow } from "@cozywinters/shared";
+import { computeProposedManagedValues, toExceptionRows, toUpdateBatchRows, toRollbackBatchRows, compareWithLegacy, verifyPostImport, VENDOR_REGISTRY } from "@cozywinters/shared";
 import { parseOlliixWorkbook } from "../vendor/olliixParser";
 import { parseMivaSnapshotCsv, mivaRowsByProductCode } from "../vendor/mivaCsv";
 import { parseLegacyAuditCsv } from "../vendor/legacyAuditCsv";
@@ -77,7 +77,32 @@ const REJECTED_PRODUCT_CODES = new Set(["P002"]);
  * skipped. CASE_ID -> the exact field overrides that replace the frozen
  * file's expectation for that one row.
  */
-const KNOWN_FIXTURE_DIVERGENCES: Record<string, { reviewClass?: string; warningCodes?: string }> = {
+const NLA_PROPOSAL = computeProposedManagedValues("NLA", null, { feedExcluded: false });
+
+const KNOWN_FIXTURE_DIVERGENCES: Record<
+  string,
+  {
+    reviewClass?: string;
+    warningCodes?: string;
+    blockerCodes?: string;
+    proposed?: Partial<ManagedValues>;
+    changed?: string;
+    approvalEligibility?: string;
+  }
+> = {
+  // Previously BLOCKED (DEV-001 hard block). Since 2026-11-30 (Darren) a live product missing
+  // from any vendor's file is proposed NO LONGER AVAILABLE as a row-by-row WARNING instead.
+  // This fixture's Olliix config has no Discontinued threshold, so the vendor hasn't confirmed
+  // it's discontinued: UNCONFIRMED. Still DEV-001 in the legacy comparison (legacy discontinued
+  // immediately; the app needs a person to approve).
+  "SYN-022": {
+    reviewClass: "WARNING",
+    warningCodes: "MISSING_FROM_VENDOR_UNCONFIRMED_NLA",
+    blockerCodes: "",
+    proposed: NLA_PROPOSAL,
+    changed: "1",
+    approvalEligibility: "INDIVIDUAL_WITH_ACK",
+  },
   // Previously CLEAN: a vendor re-shipping a blank-tracked-flag "NO LONGER
   // AVAILABLE" product is now exactly the silent-reactivation case the new
   // warnings exist to catch -- both MIVA_NOT_DROPSHIP_TRACKED (blank flag)
@@ -132,23 +157,23 @@ describe("synthetic fixture suite (28 cases)", () => {
       expect(r.matchOutcome, `${exp.CASE_ID} MATCH_OUTCOME`).toBe(exp.MATCH_OUTCOME);
       expect(r.reviewClass, `${exp.CASE_ID} REVIEW_CLASS`).toBe(divergence?.reviewClass ?? exp.REVIEW_CLASS);
       expect(r.warningCodes.join(","), `${exp.CASE_ID} WARNING_CODES`).toBe(divergence?.warningCodes ?? exp.WARNING_CODES ?? "");
-      expect(r.blockerCodes.join(","), `${exp.CASE_ID} BLOCKER_CODES`).toBe(exp.BLOCKER_CODES ?? "");
+      expect(r.blockerCodes.join(","), `${exp.CASE_ID} BLOCKER_CODES`).toBe(divergence?.blockerCodes ?? exp.BLOCKER_CODES ?? "");
       expect(r.totalQtyRaw ?? "", `${exp.CASE_ID} TOTAL_QTY`).toBe(exp.TOTAL_QTY ?? "");
       expect(r.expectedDate ?? "", `${exp.CASE_ID} EXPECTED_DATE`).toBe(exp.EXPECTED_DATE ?? "");
       expect(r.expectedDateSources.join("|"), `${exp.CASE_ID} EXPECTED_DATE_SOURCES`).toBe(exp.EXPECTED_DATE_SOURCES ?? "");
       expect(r.current.simpleInventory ?? "", `${exp.CASE_ID} CURRENT_SIMPLE_INVENTORY`).toBe(exp.CURRENT_SIMPLE_INVENTORY ?? "");
-      expect(r.proposed.simpleInventory ?? "", `${exp.CASE_ID} PROPOSED_SIMPLE_INVENTORY`).toBe(exp.PROPOSED_SIMPLE_INVENTORY ?? "");
+      expect(r.proposed.simpleInventory ?? "", `${exp.CASE_ID} PROPOSED_SIMPLE_INVENTORY`).toBe(divergence?.proposed ? (divergence.proposed.simpleInventory ?? "") : exp.PROPOSED_SIMPLE_INVENTORY ?? "");
       expect(r.current.availability ?? "", `${exp.CASE_ID} CURRENT_AVAILABILITY`).toBe(exp.CURRENT_AVAILABILITY ?? "");
-      expect(r.proposed.availability ?? "", `${exp.CASE_ID} PROPOSED_AVAILABILITY`).toBe(exp.PROPOSED_AVAILABILITY ?? "");
+      expect(r.proposed.availability ?? "", `${exp.CASE_ID} PROPOSED_AVAILABILITY`).toBe(divergence?.proposed ? (divergence.proposed.availability ?? "") : exp.PROPOSED_AVAILABILITY ?? "");
       expect(r.current.restockMessage ?? "", `${exp.CASE_ID} CURRENT_RESTOCK`).toBe(exp.CURRENT_RESTOCK ?? "");
-      expect(r.proposed.restockMessage ?? "", `${exp.CASE_ID} PROPOSED_RESTOCK`).toBe(exp.PROPOSED_RESTOCK ?? "");
+      expect(r.proposed.restockMessage ?? "", `${exp.CASE_ID} PROPOSED_RESTOCK`).toBe(divergence?.proposed ? (divergence.proposed.restockMessage ?? "") : exp.PROPOSED_RESTOCK ?? "");
       expect(r.current.dataFeed ?? "", `${exp.CASE_ID} CURRENT_DATAFEED`).toBe(exp.CURRENT_DATAFEED ?? "");
-      expect(r.proposed.dataFeed ?? "", `${exp.CASE_ID} PROPOSED_DATAFEED`).toBe(exp.PROPOSED_DATAFEED ?? "");
+      expect(r.proposed.dataFeed ?? "", `${exp.CASE_ID} PROPOSED_DATAFEED`).toBe(divergence?.proposed ? (divergence.proposed.dataFeed ?? "") : exp.PROPOSED_DATAFEED ?? "");
       expect(r.current.shoppingFeed ?? "", `${exp.CASE_ID} CURRENT_SHOPPING_FEED`).toBe(exp.CURRENT_SHOPPING_FEED ?? "");
-      expect(r.proposed.shoppingFeed ?? "", `${exp.CASE_ID} PROPOSED_SHOPPING_FEED`).toBe(exp.PROPOSED_SHOPPING_FEED ?? "");
+      expect(r.proposed.shoppingFeed ?? "", `${exp.CASE_ID} PROPOSED_SHOPPING_FEED`).toBe(divergence?.proposed ? (divergence.proposed.shoppingFeed ?? "") : exp.PROPOSED_SHOPPING_FEED ?? "");
       expect(r.current.dsInvMgt ?? "", `${exp.CASE_ID} CURRENT_DS_INV_MGT`).toBe(exp.CURRENT_DS_INV_MGT ?? "");
-      expect(r.proposed.dsInvMgt ?? "", `${exp.CASE_ID} PROPOSED_DS_INV_MGT`).toBe(exp.PROPOSED_DS_INV_MGT ?? "");
-      expect(r.changed ? "1" : "0", `${exp.CASE_ID} CHANGED`).toBe(exp.CHANGED ?? "0");
+      expect(r.proposed.dsInvMgt ?? "", `${exp.CASE_ID} PROPOSED_DS_INV_MGT`).toBe(divergence?.proposed ? (divergence.proposed.dsInvMgt ?? "") : exp.PROPOSED_DS_INV_MGT ?? "");
+      expect(r.changed ? "1" : "0", `${exp.CASE_ID} CHANGED`).toBe(divergence?.changed ?? exp.CHANGED ?? "0");
 
       const expectedInBatch = exp.IN_EXPECTED_BATCH === "1";
       const actuallyEligible = r.isEligibleForApproval;
@@ -187,7 +212,7 @@ describe("synthetic fixture suite (28 cases)", () => {
       expect(act.productCode ?? "", `row ${i} PRODUCT_CODE`).toBe(exp.PRODUCT_CODE ?? "");
       expect(act.severity, `row ${i} SEVERITY`).toBe(divergence?.reviewClass ?? exp.SEVERITY);
       expect(act.reasonCodes, `row ${i} REASON_CODES`).toBe(divergence?.warningCodes ?? exp.REASON_CODES);
-      expect(act.approvalEligibility, `row ${i} APPROVAL_ELIGIBILITY`).toBe(exp.APPROVAL_ELIGIBILITY);
+      expect(act.approvalEligibility, `row ${i} APPROVAL_ELIGIBILITY`).toBe(divergence?.approvalEligibility ?? exp.APPROVAL_ELIGIBILITY);
     }
   });
 
