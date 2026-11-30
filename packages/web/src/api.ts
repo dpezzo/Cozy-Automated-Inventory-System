@@ -116,7 +116,7 @@ export const api = {
   /** Each active vendor with its brand allowlist -- lets the Catalog show which vendor carries a product's brand. */
   listVendorBrandGroups: () => request<{ vendorKey: string; vendorLabel: string; brands: string[] }[]>("/vendors/brand-groups"),
   /** The hub's cumulative Olliix discontinued list, brought-back items included (Discontinued List page). */
-  listDiscontinuedItems: () => request<DiscontinuedItem[]>("/discontinued-items"),
+  listDiscontinuedItems: () => request<DiscontinuedListPageData>("/discontinued-items"),
   /** Admin only: "Bring back" (true) takes an item off the list for runs; false puts it back. */
   setDiscontinuedItemBroughtBack: (upc: string, broughtBack: boolean) =>
     request<DiscontinuedItem>(`/discontinued-items/${encodeURIComponent(upc)}/brought-back`, {
@@ -620,6 +620,25 @@ export interface DiscontinuedItem {
   revivedBy: string | null;
   revivedDiscontinuedDate: string | null;
   revivedByName?: string | null;
+  /** Miva products whose GTIN matches, from the latest catalog snapshot. Empty = not in Miva (or no snapshot). */
+  miva: { productCode: string; productName: string; simpleInventory: string; dsInvMgt: string; active: string | null }[];
+  /** What the latest Olliix run had for this UPC. Empty = not in that run (or no run yet). */
+  lastRun: {
+    productCode: string | null;
+    vendorQty: string | null;
+    matchOutcome: string;
+    reviewClass: string;
+    currentStatus: string | null;
+    proposedStatus: string | null;
+    changed: boolean;
+    decision: string;
+  }[];
+}
+
+export interface DiscontinuedListPageData {
+  items: DiscontinuedItem[];
+  mivaSnapshot: { fileId: string; filename: string; uploadedAt: string; site: string | null } | null;
+  latestRun: { id: string; runDate: string; createdAt: string } | null;
 }
 
 export interface AuditLogRecord {

@@ -64,7 +64,7 @@ import {
   type CatalogViewActor,
 } from "./domain/catalogViewService";
 import { getFeatureFlags, setFeatureFlags, assertFeatureEnabled } from "./domain/featureFlags";
-import { listDiscontinuedItemsForPage, setDiscontinuedItemBroughtBack } from "./domain/discontinuedListService";
+import { getDiscontinuedListPage, setDiscontinuedItemBroughtBack } from "./domain/discontinuedListService";
 import { ValidationError, ForbiddenError, NotFoundError } from "./errors";
 import {
   getAutopilotMode,
@@ -942,7 +942,7 @@ router.get(
 router.get(
   "/discontinued-items",
   asyncHandler(async (_req, res) => {
-    res.json(await listDiscontinuedItemsForPage());
+    res.json(await getDiscontinuedListPage());
   }),
 );
 

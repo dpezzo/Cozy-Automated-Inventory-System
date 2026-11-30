@@ -2,6 +2,14 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-11-29 - Discontinued List: Miva and latest-run columns
+
+### Added
+- Miva column: each listed UPC's matching Miva product(s) from the newest catalog snapshot usable for the active site (same rule as Home's picker), matched on GTIN with the same normalization runs use. Shows product code, status, Dropship Inventory Management in words (Retired (3) highlighted) and inactive products. "Not in Miva" when nothing matches.
+- Latest run column: from the most recent ready Olliix run, Olliix's quantity (or "Not in Olliix file" for a missing row), the hub's proposal (Blocked / No change / the new status) and any approve/reject decision.
+- The page header names the snapshot file and links the run used. New "Only products in Miva" filter; search also matches product codes.
+- `GET /discontinued-items` now returns `{ items, mivaSnapshot, latestRun }` (`getDiscontinuedListPage`). Test: `discontinuedListPage.integration.test.ts` with a real snapshot and run.
+
 ## 2026-11-29 - Discontinued List page with "Bring back"
 
 ### Why

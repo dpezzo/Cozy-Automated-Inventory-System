@@ -23,7 +23,7 @@ vi.mock("../storage/fileStorage", () => ({
 
 import { uploadVendorFileAutoDetect } from "./uploadService";
 import { runReconciliation } from "./runPipeline";
-import { listDiscontinuedItemsForPage, setDiscontinuedItemBroughtBack } from "./discontinuedListService";
+import { getDiscontinuedListPage, listDiscontinuedItemsForPage, setDiscontinuedItemBroughtBack } from "./discontinuedListService";
 import type { MivaRawRow, VendorRawRow } from "@cozywinters/shared";
 
 const LIST_FILE = path.resolve(__dirname, "../../../../../Vendors/Discontinue_Items_Notification_Email_202610231500007732.xlsx");
@@ -127,6 +127,14 @@ describe("bring back", () => {
     expect(result).toEqual({ added: 0, updated: 1, relisted: 1 });
     expect(await repo.listDiscontinuedUpcs("olliix")).toContain(LISTED);
     expect((await repo.listDiscontinuedItems("olliix")).find((i) => i.normalizedUpc === LISTED)).toMatchObject({ revivedAt: null, revivedBy: null });
+  });
+
+  it("the page payload carries Miva and latest-run context (empty when there is no snapshot or Olliix run)", async () => {
+    const page = await getDiscontinuedListPage();
+    expect(page.items.length).toBe(37);
+    expect(page.mivaSnapshot).toBeNull(); // this test database has no readable snapshot file
+    expect(page.latestRun).toBeNull();
+    expect(page.items[0]).toMatchObject({ miva: [], lastRun: [] });
   });
 
   it("undo puts it straight back on the list, and an unknown item is a not-found error", async () => {

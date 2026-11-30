@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
     date: "2026-11-29",
     items: [
       "New Settings > Discontinued List page shows every product Olliix has told us is discontinued. Olliix's emails only cover the past 7 days, so this list is the full record.",
+      "Each item on the Discontinued List also shows what Miva has for it today (status and Dropship Inventory Management, from the latest catalog snapshot) and what the latest Olliix run saw (Olliix's quantity and what the hub proposed). An \"Only products in Miva\" filter hides the discontinued items we don't sell.",
       "Admins can click \"Bring back\" on an item that is returning. Runs then stop proposing No Longer Available for it when Olliix stock is low (it shows SOLD OUT instead). If Olliix later discontinues it again with a newer date, it goes back on the list by itself. \"Undo\" puts it straight back. Neither changes anything in Miva by itself.",
       "Vendors that give us a direct download link instead of emailing their file (K&H first) can now have that link saved in Manage Vendors (admins only). A \"Download from link\" tab on Home then fetches the latest file in one click. An unchanged file is not stored twice.",
       "Clear Data now opens with \"Choose what to clear\" and Run History checked, instead of \"Clear all\".",
