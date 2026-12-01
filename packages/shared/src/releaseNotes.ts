@@ -12,6 +12,15 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-01",
+    items: [
+      "When a supplier's file lists the same UPC under two or more SKUs (usually a replaced SKU still listed next to its replacement, like Olliix BR54-0664 and BR54-0664N), the hub no longer blocks them all as duplicates. The SKU that matches Miva's MPN updates the product as a Warning (VENDOR_SKU_REPLACED), showing the other SKUs and their quantities, so you can confirm Miva's MPN is on the current SKU. It warns every time, because the hub can't tell which SKU is the new one. The other SKUs show as \"Same UPC, other SKU\" for reference and need no action.",
+      "If Miva's MPN matches none of the SKUs but the UPC matches one Miva product, the SKU with the most stock drives it as a Warning (VENDOR_SKU_REPLACED_MPN_UNMATCHED). Update Miva's MPN to the current SKU.",
+      "New \"Export Miva MPN updates\" button in Run Review: an Excel list of every product affected, with its Miva MPN and every SKU sharing its UPC with quantities, so the MPN fixes can be done in one pass.",
+      "Works for every supplier whose file has both UPC and SKU, on any match setting. Olliix can go back to matching on Both (UPC or SKU).",
+    ],
+  },
+  {
     date: "2026-11-30",
     items: [
       "Fixed: for vendors matched on both UPC and SKU (Olliix), a product on the discontinued list with fewer units than the Discontinued threshold was proposed SOLD OUT instead of No Longer Available. It now follows the same discontinued rules as every other vendor. Re-run the latest Olliix file to see the corrected proposals.",

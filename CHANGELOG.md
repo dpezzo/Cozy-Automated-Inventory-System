@@ -2,6 +2,20 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-01 - Same UPC, different SKU ("SKU replaced"): Warning instead of Blocked, plus Miva MPN updates export
+
+### Why
+Olliix replaced BR54-0664 (qty 0) with BR54-0664N (qty 791) under the same UPC and lists both. On "Both" every row in such a group was BLOCKED (DUPLICATE_VENDOR_UPC). On SKU to MPN with Miva still holding the old SKU, the old row matched and proposed a CLEAN Sold Out while the new SKU had stock. Proposal emailed to Cale 2026-11-30; Cale approved 2026-12-01 and chose to warn "every time" (not only when stock disagrees). Darren: don't assume the "N" suffix is consistent; build the MPN export.
+
+### Added
+- `shared/reconcile.ts` `analyzeSkuSiblings` (vendor-agnostic, all three match strategies): groups vendor rows sharing a UPC under pairwise-different SKUs. The row(s) whose SKU equals a Miva MPN drive the product and always get WARNING `VENDOR_SKU_REPLACED`, even when nothing changes. Other SKUs become informational `SAME UPC - OTHER SKU MATCHED` rows (UNCHANGED, never approvable). If no SKU matches an MPN but the UPC matches exactly one Miva product by GTIN, the row with the most stock drives it as WARNING `VENDOR_SKU_REPLACED_MPN_UNMATCHED`. Never decided by the SKU's shape.
+- Left on the old handling: a repeated SKU (true duplicate), a row without a SKU, a SKU matching several Miva products, or no Miva product by MPN or GTIN. A row blocked for its own reason (quantity, Miva tracking) stays blocked but keeps the sibling details.
+- `ReconciliationRow.skuSiblings` (UPC, row SKU, Miva MPN, other SKUs with qty), stored in new column `reconciliation_rows.sku_siblings` (migration 0020, Postgres JSONB / SQLite TEXT).
+- Run Review: "Same UPC, other SKU" outcome label, a sibling detail line under the warning pills, and an "Export Miva MPN updates" button (`GET /api/runs/:id/miva-mpn-updates`, Excel, read-only; `toMivaMpnUpdateRows` in `shared/reports.ts`).
+- `legacyCompare.ts`: same-UPC group rows are NOT_COMPARABLE (legacy blocked every duplicate UPC).
+- Frozen fixture: SYN-007 (two SKUs on one UPC, Miva MPN matching neither) added to `KNOWN_FIXTURE_DIVERGENCES`, now keyable per source row (`CASE@ROW`); frozen CSVs not edited. New `skuSiblings.test.ts` (16 tests across all strategies).
+- Existing runs are not recomputed; re-run the Olliix file. Olliix can be switched back to "Both".
+
 ## 2026-11-30 - Fix: "Both" (upc-or-sku) matching ignored the Discontinued threshold
 
 ### Why

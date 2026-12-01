@@ -8,6 +8,7 @@ import type {
   VendorRuleConfig,
   ReconciliationRow,
   ReviewClass,
+  SkuSiblingInfo,
   WarningCode,
 } from "./types";
 import { normalizeUpc, normalizeGtin, normalizeSku, isBrandAllowed } from "./normalize";
@@ -239,6 +240,150 @@ function applyDiscontinuedList(vendorRows: VendorRawRow[], options: ReconcileOpt
   });
 }
 
+// ---------------------------------------------------------------------
+// Same UPC, different SKU ("SKU replaced"). A vendor can replace a SKU but keep its UPC,
+// and list both for a while (Olliix BR54-0664 qty 0 + BR54-0664N qty 791). Without this,
+// "Both" blocks the whole group as DUPLICATE_VENDOR_UPC, and SKU matching quietly uses
+// whichever SKU Miva still holds (a CLEAN Sold Out while the sibling has stock).
+// Vendor-agnostic: needs only a UPC and a SKU on each row. The current row is chosen by
+// what Miva's MPN says, never by quantity or by the shape of the SKU.
+// ---------------------------------------------------------------------
+
+type SkuSiblingRole =
+  /** The row that drives the Miva product. `viaUpc` is true when Miva's MPN matched none of the SKUs and the product came from the UPC instead. */
+  | { kind: "anchor"; code: WarningCode; info: SkuSiblingInfo; product: MivaRawRow; viaUpc: boolean }
+  /** Another SKU in the group: informational only. */
+  | { kind: "member"; product: MivaRawRow; info: SkuSiblingInfo };
+
+function skuSiblingInfo(row: VendorRawRow, group: VendorRawRow[], mivaMpn: string | null): SkuSiblingInfo {
+  return {
+    upc: (row.upcRaw ?? "").trim() || null,
+    rowSku: (row.skuRaw ?? "").trim() || null,
+    mivaMpn,
+    siblings: group
+      .filter((r) => r !== row)
+      .map((r) => ({ sku: (r.skuRaw ?? "").trim(), totalQtyRaw: formatTotalQtyDisplay(r.totalQtyRaw) })),
+  };
+}
+
+/**
+ * Finds groups of vendor rows sharing one UPC under pairwise-different SKUs and decides each
+ * row's role. Groups it can't resolve safely (a row without a SKU, a repeated SKU, a SKU that
+ * hits several Miva products, or no Miva product at all) are left out, so those rows keep the
+ * ordinary duplicate / no-match handling.
+ */
+function analyzeSkuSiblings(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], config: VendorRuleConfig): Map<VendorRawRow, SkuSiblingRole> {
+  const roles = new Map<VendorRawRow, SkuSiblingRole>();
+  const byUpc = new Map<string, VendorRawRow[]>();
+  for (const row of vendorRows) {
+    const upc = normalizeUpc(row.upcRaw);
+    if (!upc.valid || upc.normalized === null) continue;
+    const bucket = byUpc.get(upc.normalized);
+    if (bucket) bucket.push(row);
+    else byUpc.set(upc.normalized, [row]);
+  }
+  if (![...byUpc.values()].some((g) => g.length > 1)) return roles;
+
+  const mpnIndex = buildMivaIndex(mivaRows, config.brandAllowlist, (r) => r.mpnRaw, normalizeSku);
+  const gtinIndex = buildMivaIndex(mivaRows, config.brandAllowlist, (r) => r.gtinRaw, normalizeGtin);
+
+  for (const [upc, group] of byUpc) {
+    if (group.length < 2) continue;
+    const skus = group.map((r) => normalizeSku(r.skuRaw ?? null));
+    if (skus.some((s) => !s.valid || s.normalized === null)) continue;
+    if (new Set(skus.map((s) => s.normalized)).size !== group.length) continue; // repeated SKU: a real duplicate
+
+    const lookups = skus.map((s) => resolveMiva(mpnIndex, s.normalized!));
+    if (lookups.some((l) => l.status === "ambiguous")) continue;
+    const anchorIdx = lookups.flatMap((l, i) => (l.status === "unique" ? [i] : []));
+
+    if (anchorIdx.length > 0) {
+      const first = lookups[anchorIdx[0]!] as { status: "unique"; match: MivaRawRow };
+      group.forEach((row, i) => {
+        const lookup = lookups[i]!;
+        if (lookup.status === "unique") {
+          roles.set(row, { kind: "anchor", code: "VENDOR_SKU_REPLACED", info: skuSiblingInfo(row, group, lookup.match.mpnRaw), product: lookup.match, viaUpc: false });
+        } else {
+          roles.set(row, { kind: "member", product: first.match, info: skuSiblingInfo(row, group, first.match.mpnRaw) });
+        }
+      });
+      continue;
+    }
+
+    // Miva's MPN matches none of the SKUs. Fall back to the UPC: if it names exactly one
+    // Miva product, the row with the most stock drives it (as a warning, approved row by row).
+    const byGtin = resolveMiva(gtinIndex, upc);
+    if (byGtin.status !== "unique") continue;
+    let best = 0;
+    let bestQty = -1;
+    group.forEach((row, i) => {
+      const qty = parseTotalQty(row.totalQtyRaw);
+      if (qty.kind === "valid" && qty.value > bestQty) {
+        best = i;
+        bestQty = qty.value;
+      }
+    });
+    group.forEach((row, i) => {
+      const info = skuSiblingInfo(row, group, byGtin.match.mpnRaw);
+      roles.set(
+        row,
+        i === best
+          ? { kind: "anchor", code: "VENDOR_SKU_REPLACED_MPN_UNMATCHED", info, product: byGtin.match, viaUpc: true }
+          : { kind: "member", product: byGtin.match, info },
+      );
+    });
+  }
+  return roles;
+}
+
+/** Informational row for a SKU whose same-UPC sibling is the one matched to Miva. */
+function skuSiblingMemberRow(row: VendorRawRow, rawIdentifier: string | null, normalizedKey: string | null, role: Extract<SkuSiblingRole, { kind: "member" }>): ReconciliationRow {
+  return {
+    sourceRowNumber: row.sourceRowNumber,
+    itemNo: row.itemNoRaw,
+    rawUpc: rawIdentifier,
+    normalizedUpc: normalizedKey,
+    description: row.descriptionRaw,
+    productCode: role.product.productCode,
+    matchOutcome: "SAME UPC - OTHER SKU MATCHED",
+    reviewClass: "UNCHANGED",
+    warningCodes: [],
+    blockerCodes: [],
+    totalQtyRaw: formatTotalQtyDisplay(row.totalQtyRaw),
+    expectedDate: null,
+    expectedDateSources: [],
+    current: currentValuesFromMiva(role.product),
+    proposed: {},
+    changed: false,
+    isEligibleForApproval: false,
+    skuSiblings: role.info,
+  };
+}
+
+/**
+ * Marks the matched row of a same-UPC group. Always a WARNING (even when nothing changes),
+ * so a person confirms Miva's MPN every run while the vendor lists several SKUs for one UPC.
+ * A row blocked for its own reason (bad quantity, Miva tracking) stays blocked.
+ */
+function applySkuSiblingWarnings(results: ReconciliationRow[], vendorRows: VendorRawRow[], roles: Map<VendorRawRow, SkuSiblingRole>): void {
+  if (roles.size === 0) return;
+  const anchorBySource = new Map<number, Extract<SkuSiblingRole, { kind: "anchor" }>>();
+  for (const row of vendorRows) {
+    const role = roles.get(row);
+    if (role?.kind === "anchor") anchorBySource.set(row.sourceRowNumber, role);
+  }
+  for (const r of results) {
+    if (r.sourceRowNumber === null || r.matchOutcome !== "MATCHED") continue;
+    const role = anchorBySource.get(r.sourceRowNumber);
+    if (!role) continue;
+    r.skuSiblings = role.info;
+    if (r.reviewClass === "BLOCKED") continue;
+    r.warningCodes = [...r.warningCodes, role.code];
+    r.reviewClass = "WARNING";
+    r.isEligibleForApproval = true;
+  }
+}
+
 export interface ReconcileResult {
   rows: ReconciliationRow[];
 }
@@ -296,6 +441,7 @@ function reconcileCore(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
   const index = buildMivaIndex(mivaRows, config.brandAllowlist, getMivaIdentifierRaw, mivaNormalize);
   const productCodeIndex = buildProductCodeIndex(mivaRows);
   const usedMivaKeys = new Set<string>();
+  const skuRoles = analyzeSkuSiblings(vendorRows, mivaRows, config);
 
   // Pass 1: normalize vendor identifiers and find vendor-side duplicates.
   const normalized = vendorRows.map((row) => ({ row, key: vendorNormalize(getVendorIdentifierRaw(row)) }));
@@ -316,6 +462,11 @@ function reconcileCore(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
   type WorkEntry = (typeof normalized)[number] & { forced?: MivaRawRow; shared?: boolean };
   const work: WorkEntry[] = [];
   for (const entry of normalized) {
+    const role = skuRoles.get(entry.row);
+    if (role?.kind === "anchor") {
+      work.push({ ...entry, forced: role.product });
+      continue;
+    }
     if (config.updateAllOnSharedKey && entry.key.valid && entry.key.normalized !== null && (groups.get(entry.key.normalized)?.length ?? 0) === 1) {
       const shared = resolveMiva(index, entry.key.normalized);
       if (shared.status === "ambiguous") {
@@ -329,6 +480,12 @@ function reconcileCore(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
   for (const entry of work) {
     const { row, key } = entry;
     const totalQtyRaw = formatTotalQtyDisplay(row.totalQtyRaw);
+    const role = skuRoles.get(row);
+
+    if (role?.kind === "member") {
+      results.push(skuSiblingMemberRow(row, getVendorIdentifierRaw(row), key.normalized, role));
+      continue;
+    }
 
     if (!key.valid || key.normalized === null) {
       results.push({
@@ -353,7 +510,7 @@ function reconcileCore(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
       continue;
     }
 
-    const isDuplicateVendorKey = (groups.get(key.normalized)?.length ?? 0) > 1;
+    const isDuplicateVendorKey = role?.kind !== "anchor" && (groups.get(key.normalized)?.length ?? 0) > 1;
     const lookup: MivaLookup = entry.forced ? { status: "unique", match: entry.forced } : resolveMiva(index, key.normalized);
 
     let productCode: string | null = null;
@@ -362,6 +519,12 @@ function reconcileCore(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
       productCode = lookup.match.productCode;
       current = currentValuesFromMiva(lookup.match);
       usedMivaKeys.add(key.normalized);
+      // A same-UPC sibling can reach its product through the other identifier; mark the
+      // product's own key too so pass 2 doesn't also report it missing.
+      if (role?.kind === "anchor") {
+        const ownKey = mivaNormalize(getMivaIdentifierRaw(lookup.match)).normalized;
+        if (ownKey !== null) usedMivaKeys.add(ownKey);
+      }
     } else if (lookup.status === "ambiguous") {
       productCode = joinCodes(lookup.matches);
       usedMivaKeys.add(key.normalized);
@@ -576,6 +739,8 @@ function reconcileCore(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
       isEligibleForApproval: reviewClass === "CLEAN" || reviewClass === "WARNING",
     });
   }
+
+  applySkuSiblingWarnings(results, vendorRows, skuRoles);
 
   // Pass 2: Miva products in the applicable, tracked population never
   // referenced by a successful or ambiguous vendor match are MISSING -
@@ -881,6 +1046,7 @@ function reconcileDual(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
 
   const results: ReconciliationRow[] = [];
   const usedProductCodes = new Set<string>();
+  const skuRoles = analyzeSkuSiblings(vendorRows, mivaRows, config);
 
   for (const row of vendorRows) {
     const upcKey = normalizeUpc(row.upcRaw);
@@ -895,12 +1061,15 @@ function reconcileDual(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
     }
 
     const dupBlockers: BlockerCode[] = [];
-    if (upcPresent && (upcCounts.get(upcKey.normalized!) ?? 0) > 1) dupBlockers.push("DUPLICATE_VENDOR_UPC");
+    const role = skuRoles.get(row);
+    // A same-UPC group under different SKUs is a SKU replacement, not a duplicate (see analyzeSkuSiblings).
+    if (upcPresent && !role && (upcCounts.get(upcKey.normalized!) ?? 0) > 1) dupBlockers.push("DUPLICATE_VENDOR_UPC");
     if (skuPresent && (skuCounts.get(skuKey.normalized!) ?? 0) > 1) dupBlockers.push("DUPLICATE_VENDOR_SKU");
 
     const upcLookup: MivaLookup = upcPresent ? resolveMiva(upcIndex, upcKey.normalized!) : { status: "none" };
     const skuLookup: MivaLookup = skuPresent ? resolveMiva(skuIndex, skuKey.normalized!) : { status: "none" };
-    const combined = combineIdentifierLookups(upcLookup, skuLookup);
+    const combined: CombinedResolution =
+      role?.kind === "anchor" && role.viaUpc ? { kind: "matched", product: role.product } : combineIdentifierLookups(upcLookup, skuLookup);
     const normalizedKey = upcPresent ? upcKey.normalized : skuKey.normalized;
 
     // Every Miva product either lookup touched -- matched, disagreeing,
@@ -911,6 +1080,12 @@ function reconcileDual(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
     // lookup before ever checking for a duplicate vendor key.
     for (const candidate of [...candidatesOf(upcLookup), ...candidatesOf(skuLookup)]) {
       usedProductCodes.add(candidate.productCode);
+    }
+
+    if (role?.kind === "member") {
+      usedProductCodes.add(role.product.productCode);
+      results.push(skuSiblingMemberRow(row, row.upcRaw && row.upcRaw.trim() !== "" ? row.upcRaw : (row.skuRaw ?? null), normalizedKey, role));
+      continue;
     }
 
     if (dupBlockers.length > 0) {
@@ -964,6 +1139,8 @@ function reconcileDual(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
       dualBlockedRow(row, row.upcRaw, row.skuRaw ?? null, normalizedKey, "UNMATCHED - BRAND ELIGIBILITY UNKNOWN", [blocker], productCode, current),
     );
   }
+
+  applySkuSiblingWarnings(results, vendorRows, skuRoles);
 
   // Pass 2: a Miva product only counts as missing if it was never touched
   // by any vendor row via EITHER identifier -- stricter than the

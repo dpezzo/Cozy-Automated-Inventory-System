@@ -82,14 +82,32 @@ const NLA_PROPOSAL = computeProposedManagedValues("NLA", null, { feedExcluded: f
 const KNOWN_FIXTURE_DIVERGENCES: Record<
   string,
   {
+    matchOutcome?: string;
     reviewClass?: string;
     warningCodes?: string;
     blockerCodes?: string;
     proposed?: Partial<ManagedValues>;
     changed?: string;
     approvalEligibility?: string;
+    /** The row no longer appears in expected_exceptions.csv at all (it became UNCHANGED). */
+    notAnException?: boolean;
   }
 > = {
+  // SYN-007: one UPC on two different SKUs (SYN-007A qty 4, SYN-007B qty 8), and Miva's MPN
+  // (MPN-P007) matches neither. Frozen as a duplicate blocking both rows; since 2026-12-01
+  // (Cale: "every time") this is a same-UPC SKU group. The UPC names P007, so the row with the
+  // most stock (B) drives it as a WARNING approved row by row, and A is informational.
+  // Keyed CASE@SOURCE_ROW because the two rows now differ.
+  "SYN-007@9": { matchOutcome: "SAME UPC - OTHER SKU MATCHED", reviewClass: "UNCHANGED", blockerCodes: "", notAnException: true },
+  "SYN-007@10": {
+    matchOutcome: "MATCHED",
+    reviewClass: "WARNING",
+    warningCodes: "MIVA_NOT_DROPSHIP_TRACKED,MIVA_MARKED_DISCONTINUED,VENDOR_SKU_REPLACED_MPN_UNMATCHED",
+    blockerCodes: "",
+    proposed: computeProposedManagedValues("IN STOCK", null),
+    changed: "1",
+    approvalEligibility: "INDIVIDUAL_WITH_ACK",
+  },
   // Previously BLOCKED (DEV-001 hard block). Since 2026-11-30 (Darren) a live product missing
   // from any vendor's file is proposed NO LONGER AVAILABLE as a row-by-row WARNING instead.
   // This fixture's Olliix config has no Discontinued threshold, so the vendor hasn't confirmed
@@ -119,6 +137,10 @@ const KNOWN_FIXTURE_DIVERGENCES: Record<
   "SYN-016": { warningCodes: "MIVA_NOT_DROPSHIP_TRACKED,MIVA_MARKED_DISCONTINUED,DATE_WITH_NONPOSITIVE_INCOMING_QTY" },
   "SYN-017": { warningCodes: "MIVA_NOT_DROPSHIP_TRACKED,MIVA_MARKED_DISCONTINUED,INCOMING_QTY_WITHOUT_DATE" },
 };
+
+function divergenceFor(caseId: string, sourceRow: string) {
+  return KNOWN_FIXTURE_DIVERGENCES[`${caseId}@${sourceRow}`] ?? KNOWN_FIXTURE_DIVERGENCES[caseId];
+}
 
 describe("synthetic fixture suite (28 cases)", () => {
   let rows: ReconciliationRow[];
@@ -153,8 +175,8 @@ describe("synthetic fixture suite (28 cases)", () => {
       expect(r.rawUpc ?? "", `${exp.CASE_ID} RAW_UPC`).toBe(exp.RAW_UPC ?? "");
       expect(r.normalizedUpc ?? "", `${exp.CASE_ID} NORMALIZED_UPC`).toBe(exp.NORMALIZED_UPC ?? "");
       expect(r.productCode ?? "", `${exp.CASE_ID} PRODUCT_CODE`).toBe(exp.PRODUCT_CODE ?? "");
-      const divergence = KNOWN_FIXTURE_DIVERGENCES[exp.CASE_ID!];
-      expect(r.matchOutcome, `${exp.CASE_ID} MATCH_OUTCOME`).toBe(exp.MATCH_OUTCOME);
+      const divergence = divergenceFor(exp.CASE_ID!, exp.SOURCE_ROW!);
+      expect(r.matchOutcome, `${exp.CASE_ID} MATCH_OUTCOME`).toBe(divergence?.matchOutcome ?? exp.MATCH_OUTCOME);
       expect(r.reviewClass, `${exp.CASE_ID} REVIEW_CLASS`).toBe(divergence?.reviewClass ?? exp.REVIEW_CLASS);
       expect(r.warningCodes.join(","), `${exp.CASE_ID} WARNING_CODES`).toBe(divergence?.warningCodes ?? exp.WARNING_CODES ?? "");
       expect(r.blockerCodes.join(","), `${exp.CASE_ID} BLOCKER_CODES`).toBe(divergence?.blockerCodes ?? exp.BLOCKER_CODES ?? "");
@@ -195,7 +217,7 @@ describe("synthetic fixture suite (28 cases)", () => {
       { CASE_ID: "SYN-001", SOURCE_ROW: "3", ITEM_NO: "SYN-001", PRODUCT_CODE: "P001", SEVERITY: "WARNING", REASON_CODES: "MIVA_NOT_DROPSHIP_TRACKED", APPROVAL_ELIGIBILITY: "INDIVIDUAL_WITH_ACK" },
       { CASE_ID: "SYN-004", SOURCE_ROW: "6", ITEM_NO: "SYN-004", PRODUCT_CODE: "P004", SEVERITY: "WARNING", REASON_CODES: "MIVA_NOT_DROPSHIP_TRACKED", APPROVAL_ELIGIBILITY: "INDIVIDUAL_WITH_ACK" },
     ];
-    const expected = [...frozenExpected, ...newExceptionRows].sort((a, b) => {
+    const expected = [...frozenExpected.filter((e) => !divergenceFor(e.CASE_ID!, e.SOURCE_ROW!)?.notAnException), ...newExceptionRows].sort((a, b) => {
       const aKey = a.SOURCE_ROW === "" ? Number.MAX_SAFE_INTEGER : Number(a.SOURCE_ROW);
       const bKey = b.SOURCE_ROW === "" ? Number.MAX_SAFE_INTEGER : Number(b.SOURCE_ROW);
       return aKey - bKey;
@@ -206,7 +228,7 @@ describe("synthetic fixture suite (28 cases)", () => {
     for (let i = 0; i < expected.length; i++) {
       const exp = expected[i]!;
       const act = actual[i]!;
-      const divergence = KNOWN_FIXTURE_DIVERGENCES[exp.CASE_ID!];
+      const divergence = divergenceFor(exp.CASE_ID!, exp.SOURCE_ROW!);
       expect(String(act.sourceRowNumber ?? ""), `row ${i} SOURCE_ROW`).toBe(exp.SOURCE_ROW ?? "");
       expect(act.itemNo ?? "", `row ${i} ITEM_NO`).toBe(exp.ITEM_NO ?? "");
       expect(act.productCode ?? "", `row ${i} PRODUCT_CODE`).toBe(exp.PRODUCT_CODE ?? "");

@@ -162,7 +162,9 @@ export function compareWithLegacy(
       continue;
     }
 
-    if (row.reviewClass === "BLOCKED") {
+    // Same UPC under different SKUs (VENDOR_SKU_REPLACED, 2026-12-01): the legacy process blocked
+    // every duplicate UPC, so it has no counterpart to compare against, same as a blocked row.
+    if (row.reviewClass === "BLOCKED" || row.skuSiblings) {
       results.push({
         sourceRowNumber: row.sourceRowNumber,
         productCode: row.productCode,

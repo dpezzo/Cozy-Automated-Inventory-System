@@ -81,6 +81,8 @@ export type MatchOutcome =
   | "MISSING - REVIEW REQUIRED"
   /** matchStrategy "upc-or-sku" only: UPC and SKU each resolved to exactly one Miva product, but not the same one. */
   | "BLOCKED IDENTIFIER MISMATCH"
+  /** A vendor row sharing its UPC with another SKU in the same file, where that OTHER row is the one matched to Miva (VENDOR_SKU_REPLACED). Informational only: UNCHANGED, never approvable, never blocked. */
+  | "SAME UPC - OTHER SKU MATCHED"
   /** Only ever synthesized on demand by Run Review's "Show all Miva products" toggle (runService.ts's listUntrackedBrandRows), never persisted to reconciliation_rows -- a brand-eligible Miva product with a blank tracked flag, not referenced by any vendor row this run. Purely informational: never blocked, never eligible for approval. */
   | "IN MIVA - NOT TRACKED";
 
@@ -107,7 +109,23 @@ export type WarningCode =
   /** A live (not already NO LONGER AVAILABLE) Miva product for a phase-aware vendor that no longer appears in the vendor's file at all. Approving it sets NLA. */
   | "MISSING_FROM_VENDOR_PROPOSED_NLA"
   /** A live Miva product (Dropship Inventory Management 1 or 2) that no longer appears in the vendor's file, where the vendor has NOT said it's discontinued (no phase, or not on its discontinued list). Proposed NLA, approved row by row. */
-  | "MISSING_FROM_VENDOR_UNCONFIRMED_NLA";
+  | "MISSING_FROM_VENDOR_UNCONFIRMED_NLA"
+  /** The vendor file lists this row's UPC on one or more OTHER SKUs too (a SKU replaced while the old one still appears, e.g. BR54-0664 and BR54-0664N). Miva's MPN matched this row's SKU; the hub can't tell which SKU is current, so it always warns, with the other SKUs and their quantities in skuSiblings, so someone can confirm Miva's MPN (Cale, 2026-12-01: "every time"). */
+  | "VENDOR_SKU_REPLACED"
+  /** Same-UPC SKU group where Miva's MPN matches NONE of the SKUs, but the UPC matches one Miva product by GTIN. The row with the most stock is proposed (approval row by row); Miva's MPN needs updating to whichever SKU is current. */
+  | "VENDOR_SKU_REPLACED_MPN_UNMATCHED";
+
+/** Other vendor-file rows that share this row's UPC under a different SKU (see VENDOR_SKU_REPLACED). */
+export interface SkuSiblingInfo {
+  /** The UPC the rows share, as the vendor wrote it. */
+  upc: string | null;
+  /** This row's own vendor SKU. */
+  rowSku: string | null;
+  /** The matched Miva product's MPN, as stored in Miva (null when there is none). */
+  mivaMpn: string | null;
+  /** The other rows in the vendor file with the same UPC. */
+  siblings: { sku: string; totalQtyRaw: string | null }[];
+}
 
 export type BlockerCode =
   | "BLANK_UPC"
@@ -170,6 +188,8 @@ export interface ReconciliationRow {
   isEligibleForApproval: boolean;
   /** The vendor file's lifecycle/phase text for this row, exactly as the vendor wrote it (e.g. "End of Life (EOL)"). Only present for vendor-sourced rows from a file that has a phase column; absent for every other vendor and for Miva-only rows. */
   productPhase?: string | null;
+  /** Set only on rows in a same-UPC, different-SKU group (VENDOR_SKU_REPLACED and its informational siblings). Absent everywhere else. */
+  skuSiblings?: SkuSiblingInfo | null;
 }
 
 /** One vendor's full rule configuration. See packages/shared/src/vendorRegistry.ts for the actual per-vendor instances. */

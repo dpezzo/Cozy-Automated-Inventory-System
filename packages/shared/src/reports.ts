@@ -353,3 +353,56 @@ export const EXCEPTION_HEADERS = [
   "REASON_CODES",
   "APPROVAL_ELIGIBILITY",
 ] as const;
+
+// ---------- Miva MPN updates (same UPC, different SKU) ----------
+
+export interface MivaMpnUpdateRow {
+  PRODUCT_CODE: string;
+  UPC: string;
+  MIVA_MPN: string;
+  MATCHED_VENDOR_SKU: string;
+  MATCHED_SKU_QTY: string;
+  OTHER_SKUS_SAME_UPC: string;
+  WARNING: string;
+  CURRENT_STATUS: string;
+  PROPOSED_STATUS: string;
+}
+
+export const MIVA_MPN_UPDATE_HEADERS: (keyof MivaMpnUpdateRow)[] = [
+  "PRODUCT_CODE",
+  "UPC",
+  "MIVA_MPN",
+  "MATCHED_VENDOR_SKU",
+  "MATCHED_SKU_QTY",
+  "OTHER_SKUS_SAME_UPC",
+  "WARNING",
+  "CURRENT_STATUS",
+  "PROPOSED_STATUS",
+];
+
+const SKU_REPLACED_CODES: WarningCode[] = ["VENDOR_SKU_REPLACED", "VENDOR_SKU_REPLACED_MPN_UNMATCHED"];
+
+/**
+ * One line per Miva product whose vendor file lists its UPC under more than one SKU, so the
+ * Miva MPNs can be checked and fixed in one pass. The hub can't tell which SKU is current, so
+ * every SKU is listed with its quantity. Rows blocked for another reason are included too
+ * (they still carry the sibling details); the informational sibling rows are not, since the
+ * matched row already lists them.
+ */
+export function toMivaMpnUpdateRows(rows: ReconciliationRow[]): MivaMpnUpdateRow[] {
+  return sortForReview(rows.filter((r) => r.matchOutcome === "MATCHED" && r.skuSiblings)).map((r) => {
+    const info = r.skuSiblings!;
+    const code = r.warningCodes.find((c) => SKU_REPLACED_CODES.includes(c));
+    return {
+      PRODUCT_CODE: r.productCode ?? "",
+      UPC: info.upc ?? "",
+      MIVA_MPN: info.mivaMpn ?? "",
+      MATCHED_VENDOR_SKU: info.rowSku ?? "",
+      MATCHED_SKU_QTY: r.totalQtyRaw ?? "",
+      OTHER_SKUS_SAME_UPC: info.siblings.map((s) => `${s.sku} (qty ${s.totalQtyRaw ?? "?"})`).join("; "),
+      WARNING: code ?? r.blockerCodes.join(", "),
+      CURRENT_STATUS: r.current.simpleInventory ?? "",
+      PROPOSED_STATUS: r.proposed.simpleInventory ?? "",
+    };
+  });
+}

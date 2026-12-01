@@ -155,6 +155,8 @@ export const api = {
     return body as { file: FileRecord; duplicateWarning: string | null };
   },
   downloadFileUrl: (id: string) => `/api/files/${id}/download`,
+  /** Excel list of products whose vendor file shows their UPC under more than one SKU (Miva MPN to check). */
+  mivaMpnUpdatesUrl: (runId: string) => `/api/runs/${runId}/miva-mpn-updates`,
   /** Uploads a vendor inventory file without specifying which vendor -- detected server-side from the file's own content. */
   uploadVendorFile: async (file: File, confirmDuplicate = false) => {
     const form = new FormData();
@@ -545,6 +547,8 @@ export interface ReconciliationRowView {
   isEligibleForApproval: boolean;
   /** Vendor-reported lifecycle text (e.g. Gobi's Product Phase), when the vendor file has one. */
   productPhase?: string | null;
+  /** Same UPC on several SKUs in the vendor file (VENDOR_SKU_REPLACED): this row's SKU, Miva's MPN, and the other SKUs with their quantities. */
+  skuSiblings?: { upc: string | null; rowSku: string | null; mivaMpn: string | null; siblings: { sku: string; totalQtyRaw: string | null }[] } | null;
 }
 
 export interface DecisionView {

@@ -37,7 +37,15 @@ import { generateBatch } from "./domain/batchService";
 import { generateSkuChangeReview } from "./domain/skuChangeReviewService";
 import { runLegacyComparison } from "./domain/legacyService";
 import { generateVendorExceptionReport } from "./domain/vendorExceptionReportService";
-import { VENDOR_EXCEPTION_CATEGORIES, type VendorExceptionCategory, RELEASE_NOTES, type WarningCode } from "@cozywinters/shared";
+import {
+  VENDOR_EXCEPTION_CATEGORIES,
+  type VendorExceptionCategory,
+  RELEASE_NOTES,
+  type WarningCode,
+  toMivaMpnUpdateRows,
+  MIVA_MPN_UPDATE_HEADERS,
+} from "@cozywinters/shared";
+import { rowsToXlsx } from "./csv/writeXlsx";
 import { runPostImportVerification } from "./domain/verificationService";
 import { pushBatchToMiva, resolveMivaPushEnvironment } from "./miva/mivaApiPush";
 import { uploadDevResetReferenceFile, resetDevSiteProducts } from "./miva/devReset";
@@ -614,6 +622,20 @@ router.get(
   "/runs/:id/legacy-comparisons",
   asyncHandler(async (req, res) => {
     res.json(await getRepository().listLegacyComparisonsForRun(req.params.id!));
+  }),
+);
+
+// Same UPC, different SKU: every product whose Miva MPN should be checked, as an Excel file.
+// Read-only; nothing is stored.
+router.get(
+  "/runs/:id/miva-mpn-updates",
+  asyncHandler(async (req, res) => {
+    const views = await getRepository().listRunRows(req.params.id!);
+    const rows = toMivaMpnUpdateRows(views.map((v) => v.row));
+    const xlsx = await rowsToXlsx(rows, MIVA_MPN_UPDATE_HEADERS, { sheetName: "Miva MPN updates", numericColumns: ["MATCHED_SKU_QTY"] });
+    res.setHeader("Content-Disposition", `attachment; filename="miva-mpn-updates-run-${req.params.id!.slice(0, 8)}.xlsx"`);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.send(xlsx);
   }),
 );
 

@@ -82,10 +82,20 @@ const MATCH_OUTCOME_LABELS: Record<string, string> = {
   MATCHED: "Matched",
   "MISSING - REVIEW REQUIRED": "Miva only",
   "IN MIVA - NOT TRACKED": "Not tracked",
+  "SAME UPC - OTHER SKU MATCHED": "Same UPC, other SKU",
 };
 
+/** One-line detail for a row in a same-UPC SKU group (VENDOR_SKU_REPLACED), shown under its warning pills. */
+function skuSiblingsText(info: NonNullable<ReviewRowView["row"]["skuSiblings"]>): string {
+  const others = info.siblings.map((s) => `${s.sku} (qty ${s.totalQtyRaw ?? "?"})`).join(", ");
+  return `This SKU: ${info.rowSku ?? "-"} · Miva MPN: ${info.mivaMpn ?? "(blank)"} · Same UPC also on: ${others}`;
+}
+
+const SKU_SIBLINGS_TOOLTIP =
+  "The vendor's file lists this UPC under more than one SKU, usually a SKU that was replaced while the old one is still listed. The hub matches whichever SKU equals Miva's MPN and warns every time, because it can't tell which SKU is current. Check the SKUs and quantities, and update Miva's MPN if it's on the old one. 'Export Miva MPN updates' lists every one of these.";
+
 /** The three matchOutcomes that are actually anchored to a Miva catalog product -- everything else (BLOCKED IDENTIFIER, UNMATCHED - BRAND ELIGIBILITY UNKNOWN, etc.) is about the vendor's own file, not Miva's catalog. "Show all Miva products" scopes to exactly these. */
-const MIVA_ANCHORED_OUTCOMES = ["MATCHED", "MISSING - REVIEW REQUIRED", "IN MIVA - NOT TRACKED"];
+const MIVA_ANCHORED_OUTCOMES = ["MATCHED", "MISSING - REVIEW REQUIRED", "IN MIVA - NOT TRACKED", "SAME UPC - OTHER SKU MATCHED"];
 
 const ITEM_NO_TOOLTIP =
   "For a Matched row, the vendor file's own Item No. For a Miva only row (no vendor file counterpart), this is blank -- Miva doesn't have an equivalent field.";
@@ -700,6 +710,15 @@ export default function RunReviewPage() {
           <button className="charcoal" onClick={generateBatch} disabled={busy}>
             <FileOutput size={16} /> Generate batch
           </button>
+          <button
+            onClick={() => {
+              window.location.href = api.mivaMpnUpdatesUrl(runId!);
+            }}
+            disabled={busy}
+            title="Excel list of every product whose vendor file shows its UPC under more than one SKU, with Miva's current MPN and each SKU's quantity, so Miva MPNs can be checked and fixed in one pass. Empty when this run has none."
+          >
+            <Download size={16} /> Export Miva MPN updates
+          </button>
           <div className="vendor-report-menu-wrap" style={{ position: "relative" }}>
             <button
               onClick={() => setVendorReportMenuOpen((v) => !v)}
@@ -977,6 +996,11 @@ export default function RunReviewPage() {
                             {code}
                           </span>
                         ))}
+                      </div>
+                    )}
+                    {row.skuSiblings && (
+                      <div title={SKU_SIBLINGS_TOOLTIP} style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>
+                        {skuSiblingsText(row.skuSiblings)}
                       </div>
                     )}
                   </td>
