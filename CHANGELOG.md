@@ -9,7 +9,7 @@ Live Miva products (Dropship Inventory Management 1 or 2) that vanished from a v
 
 ### Changed
 - `shared/reconcile.ts` pass 2 (single-identifier and "Both"/upc-or-sku paths): a missing live product, not already NO LONGER AVAILABLE, now gets a WARNING row proposing NLA (Shopping-feed exclusion 2 kept), approvable row by row only. New helper `missingProposedNlaRow`.
-- Warning codes: `MISSING_FROM_VENDOR_PROPOSED_NLA` when the vendor also says it's discontinued (Discontinued threshold set, and on the discontinued list where the vendor sends one); new `MISSING_FROM_VENDOR_UNCONFIRMED_NLA` otherwise. Both in the vendor exception report's "Missing from vendor file" bucket.
+- Warning codes: `MISSING_FROM_VENDOR_PROPOSED_NLA` for vendors with a Discontinued threshold, limited to listed products where the vendor sends a discontinued list (so: Olliix listed products, and every missing Gobi product, as before); new `MISSING_FROM_VENDOR_UNCONFIRMED_NLA` otherwise. Darren confirmed (2026-11-30) Gobi keeps PROPOSED_NLA even though a missing row carries no phase. Both in the vendor exception report's "Missing from vendor file" bucket.
 - A brought-back product (Discontinued List) that goes missing keeps the hard block, since someone explicitly said it's active.
 - Already NO LONGER AVAILABLE products stay UNCHANGED, blank Dropship Inventory Management stays excluded, and 3 is still ignored, as before.
 - `legacyCompare.ts`: the new warning rows still count as approved deviation DEV-001 (legacy discontinued immediately; the app needs a person to approve).

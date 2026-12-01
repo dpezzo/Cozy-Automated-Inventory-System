@@ -14,7 +14,7 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
     date: "2026-11-30",
     items: [
-      "A product marked 1 or 2 in Dropship Inventory Management that no longer appears in a vendor's file is now a Warning proposing No Longer Available, instead of Blocked. Approve each one individually (they are never included in \"Approve all clean\"). The warning says MISSING_FROM_VENDOR_UNCONFIRMED_NLA when the vendor hasn't said it's discontinued, or MISSING_FROM_VENDOR_PROPOSED_NLA when it has. Products you brought back on the Discontinued List stay Blocked if they go missing, so you can take a closer look.",
+      "A product marked 1 or 2 in Dropship Inventory Management that no longer appears in a vendor's file is now a Warning proposing No Longer Available, instead of Blocked. Approve each one individually (they are never included in \"Approve all clean\"). Olliix products on its discontinued list, and Gobi products, show MISSING_FROM_VENDOR_PROPOSED_NLA; everything else shows MISSING_FROM_VENDOR_UNCONFIRMED_NLA. Products you brought back on the Discontinued List stay Blocked if they go missing, so you can take a closer look.",
     ],
   },
   {
