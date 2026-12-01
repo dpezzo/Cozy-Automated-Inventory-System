@@ -797,18 +797,27 @@ function buildDualMatchedRow(
     return dualBlockedRow(row, rawUpc, rawSku, normalizedKey, "MATCHED", [blocker], productCode, current);
   }
 
-  const status: "IN STOCK" | "SOLD OUT" = totalQty.value >= config.inStockThreshold ? "IN STOCK" : "SOLD OUT";
+  // Same phase/Discontinued-threshold rule as the single-identifier path (resolveStockStatus):
+  // a discontinued row (vendor phase, Olliix list, not brought back) below the threshold is NLA.
+  // Before 2026-11-30 this path only ever chose IN STOCK / SOLD OUT, so a "Both"-matched vendor
+  // (Olliix) never got NLA for listed products.
+  const { status, unrecognizedPhase } = resolveStockStatus(row, totalQty.value, config);
   const warnings: WarningCode[] = [];
+  if (unrecognizedPhase) warnings.push("UNRECOGNIZED_PRODUCT_PHASE");
 
+  // Miva-state warnings guard against reactivating/starting to track something; they don't
+  // apply when the row itself proposes NLA (same as the single-identifier path).
   const dsInvMgt = (current.dsInvMgt ?? "").trim();
-  if (dsInvMgt === "") warnings.push("MIVA_NOT_DROPSHIP_TRACKED");
-  else if (dsInvMgt === "NLA") warnings.push("MIVA_CURRENTLY_NLA");
-  // See the identical check + comment in reconcile()'s single-identifier
-  // path above -- independent of the tracked-flag checks, since a product
-  // can be tracked ("1") and still have this status set separately.
-  if ((current.simpleInventory ?? "").trim() === "NO LONGER AVAILABLE") warnings.push("MIVA_MARKED_DISCONTINUED");
+  if (status !== "NLA") {
+    if (dsInvMgt === "") warnings.push("MIVA_NOT_DROPSHIP_TRACKED");
+    else if (dsInvMgt === "NLA") warnings.push("MIVA_CURRENTLY_NLA");
+    // See the identical check + comment in reconcile()'s single-identifier
+    // path above -- independent of the tracked-flag checks, since a product
+    // can be tracked ("1") and still have this status set separately.
+    if ((current.simpleInventory ?? "").trim() === "NO LONGER AVAILABLE") warnings.push("MIVA_MARKED_DISCONTINUED");
 
-  if (hasInactiveParent(product, productCodeIndex)) warnings.push("MIVA_PARENT_INACTIVE");
+    if (hasInactiveParent(product, productCodeIndex)) warnings.push("MIVA_PARENT_INACTIVE");
+  }
 
   let dateResult: { date: string | null; sources: string[]; conflict: boolean } = { date: null, sources: [], conflict: false };
   if (row.warehouses) {

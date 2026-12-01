@@ -2,6 +2,16 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-11-30 - Fix: "Both" (upc-or-sku) matching ignored the Discontinued threshold
+
+### Why
+Darren found Olliix product br-heated-throw-ogee-GY (UPC 675716640170) on the discontinued list, Olliix qty 1, threshold 10, proposed SOLD OUT -> SOLD OUT (UNCHANGED) instead of NLA, while Run Review showed Product phase "Discontinued (vendor list)". Olliix is configured with match strategy "Both", and `buildDualMatchedRow` only ever chose IN STOCK / SOLD OUT: it never called `resolveStockStatus`, so phase and Discontinued threshold were silently ignored on that path (the list phase was still stamped, which is why the display looked right).
+
+### Fixed
+- `shared/reconcile.ts` `buildDualMatchedRow`: uses `resolveStockStatus` (phase + threshold -> NLA, UNRECOGNIZED_PRODUCT_PHASE warning), and skips the Miva-state warnings when the row proposes NLA, matching the single-identifier path. Brought-back products still read as Active.
+- Test in `reconcile.test.ts`: listed product below threshold -> NLA, above -> IN STOCK, brought back -> SOLD OUT, all on the Both path.
+- Existing runs are not recomputed; re-run the Olliix file.
+
 ## 2026-11-30 - Missing-from-vendor products: Warning proposing NLA instead of Blocked
 
 ### Why

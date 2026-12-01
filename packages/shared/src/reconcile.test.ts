@@ -378,6 +378,34 @@ describe("reconcile: matchStrategy upc-or-sku", () => {
     expect(rows[0]!.proposed.simpleInventory).toBe("NO LONGER AVAILABLE");
   });
 
+  it("applies the Discontinued threshold on the Both path: a listed product below it is NLA, at/above it follows stock", () => {
+    const config = { ...DUAL_CONFIG, discontinuedThreshold: 10 };
+    const listed = new Set(["000000000999"]);
+    const low = reconcile([dualVendorRow({ upcRaw: "000000000999", skuRaw: "MPN-999", totalQtyRaw: "1" })], [mivaRow({ currentSimpleInventory: "SOLD OUT" })], {
+      config,
+      runDate: RUN_DATE,
+      discontinuedUpcs: listed,
+    }).rows.find((r) => r.matchOutcome === "MATCHED")!;
+    expect(low.productPhase).toBe("Discontinued (vendor list)");
+    expect(low.proposed.simpleInventory).toBe("NO LONGER AVAILABLE");
+    expect(low.changed).toBe(true);
+
+    const high = reconcile([dualVendorRow({ upcRaw: "000000000999", skuRaw: "MPN-999", totalQtyRaw: "40" })], [mivaRow({})], {
+      config,
+      runDate: RUN_DATE,
+      discontinuedUpcs: listed,
+    }).rows.find((r) => r.matchOutcome === "MATCHED")!;
+    expect(high.proposed.simpleInventory).toBe("IN STOCK");
+
+    const revived = reconcile([dualVendorRow({ upcRaw: "000000000999", skuRaw: "MPN-999", totalQtyRaw: "1" })], [mivaRow({})], {
+      config,
+      runDate: RUN_DATE,
+      discontinuedUpcs: listed,
+      broughtBackKeys: new Set(["000000000999"]),
+    }).rows.find((r) => r.matchOutcome === "MATCHED")!;
+    expect(revived.proposed.simpleInventory).toBe("SOLD OUT");
+  });
+
   it("keeps the hard block for a missing product someone brought back (matched on either identifier)", () => {
     const { rows } = reconcile([], [mivaRow({})], { config: DUAL_CONFIG, runDate: RUN_DATE, broughtBackKeys: new Set(["MPN-999"]) });
     expect(rows[0]!.reviewClass).toBe("BLOCKED");
