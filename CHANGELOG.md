@@ -10,7 +10,7 @@ Cale ticked "Remember for future runs" on two Olliix replaced-SKU rows, pushed t
 ### Changed
 - Run Review hides rows a standing approval already approved, with a "Show auto-approved (n)" filter toggle. They still go into the batch. When shown, they offer only Reset to pending (no Acknowledge or Remember).
 - Run id, Instructions, status, vendor, run date, parser, settings ID, batches and the back/legacy links now share one header row (the separate status card and Batches table are gone). Expanded instructions drop onto their own line.
-- Summary collapses to a single line of counts by default; "Summary" expands the full tiles (remembered per browser).
+- Summary tiles show by default (Cale keeps them open); "Hide summary" collapses them to a single line of counts, remembered per browser. (Initially shipped collapsed by default; switched the same day at Darren's request.)
 
 ## 2026-12-02 - Standing approvals ("Remember for future runs"), Final approver flag, edit dialogs
 

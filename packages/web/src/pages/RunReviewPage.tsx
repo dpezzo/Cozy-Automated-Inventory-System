@@ -227,12 +227,12 @@ export default function RunReviewPage() {
   const [standingApprovals, setStandingApprovals] = useState<Map<string, StandingApproval>>(new Map());
   // Rows a standing approval already approved need no attention, so they're hidden unless asked for.
   const [showAutoApproved, setShowAutoApproved] = useState(false);
-  // Summary tiles collapse to one line by default (remembered per browser) to leave room for rows.
+  // Summary tiles show by default (Cale keeps them open); anyone can collapse them to one line, remembered per browser.
   const [summaryExpanded, setSummaryExpanded] = useState(() => {
     try {
-      return localStorage.getItem(SUMMARY_EXPANDED_KEY) === "1";
+      return localStorage.getItem(SUMMARY_EXPANDED_KEY) !== "0";
     } catch {
-      return false;
+      return true;
     }
   });
   function toggleSummary() {

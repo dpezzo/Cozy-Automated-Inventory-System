@@ -15,7 +15,7 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
     date: "2026-12-03",
     items: [
       "Run Review: rows already approved by a \"Remember for future runs\" standing approval are now hidden, since they need no action. They still go into the batch. Tick \"Show auto-approved\" to see them.",
-      "Run Review takes less room above the table: run details, batches and links share one header line, and the summary is a single line of counts (click Summary for the full tiles).",
+      "Run Review takes less room above the table: run details, batches and links share one header line, and \"Hide summary\" shrinks the summary to a single line of counts (your choice is remembered on that computer).",
     ],
   },
   {
