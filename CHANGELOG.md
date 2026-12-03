@@ -2,6 +2,14 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-02 - Run Review: explain shared-key rows that need no approval
+
+### Why
+K&H (Shared SKU / UPC set to Update all): one vendor row fans out to several Miva products, all flagged `SHARED_MIVA_KEY`. Only the product whose Miva values differ (here Datafeed and Shopping feed) is a WARNING; the others already match, resolve UNCHANGED (reconcile.ts classes by `changed` before warnings) and show the same pill with no button, which looked inconsistent.
+
+### Changed
+- Run Review: rows carrying `SHARED_MIVA_KEY` now show a detail line under the pills. UNCHANGED: "already matches, nothing to approve". Changed: "approving this one updates only this product". Web only; no reconcile or approval behavior change.
+
 ## 2026-12-01 - Same UPC, different SKU ("SKU replaced"): Warning instead of Blocked, plus Miva MPN updates export
 
 ### Why

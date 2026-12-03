@@ -94,6 +94,9 @@ function skuSiblingsText(info: NonNullable<ReviewRowView["row"]["skuSiblings"]>)
 const SKU_SIBLINGS_TOOLTIP =
   "The vendor's file lists this UPC under more than one SKU, usually a SKU that was replaced while the old one is still listed. The hub matches whichever SKU equals Miva's MPN and warns every time, because it can't tell which SKU is current. Check the SKUs and quantities, and update Miva's MPN if it's on the old one. 'Export Miva MPN updates' lists every one of these.";
 
+const SHARED_KEY_TOOLTIP =
+  "One vendor row matched several Miva products (Manage Vendors > Shared SKU / UPC across products > Update all). Every product gets its own row with the same quantity. A product whose Miva values already equal the proposed ones resolves to UNCHANGED, so only the products that actually differ need approving.";
+
 /** The three matchOutcomes that are actually anchored to a Miva catalog product -- everything else (BLOCKED IDENTIFIER, UNMATCHED - BRAND ELIGIBILITY UNKNOWN, etc.) is about the vendor's own file, not Miva's catalog. "Show all Miva products" scopes to exactly these. */
 const MIVA_ANCHORED_OUTCOMES = ["MATCHED", "MISSING - REVIEW REQUIRED", "IN MIVA - NOT TRACKED", "SAME UPC - OTHER SKU MATCHED"];
 
@@ -996,6 +999,13 @@ export default function RunReviewPage() {
                             {code}
                           </span>
                         ))}
+                      </div>
+                    )}
+                    {row.warningCodes.includes("SHARED_MIVA_KEY") && (
+                      <div title={SHARED_KEY_TOOLTIP} style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }}>
+                        {row.reviewClass === "UNCHANGED"
+                          ? "Shares its SKU/UPC with other products. This one already matches, so there is nothing to approve."
+                          : "Shares its SKU/UPC with other products. Each is reviewed on its own; approving this one updates only this product."}
                       </div>
                     )}
                     {row.skuSiblings && (

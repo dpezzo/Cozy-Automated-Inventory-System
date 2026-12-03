@@ -12,6 +12,12 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-02",
+    items: [
+      "Run Review: products that share one SKU/UPC (the SHARED_MIVA_KEY warning) now say so under the warning. A product that already matches Miva says there is nothing to approve, and a product that needs approval says approving it only updates that one product.",
+    ],
+  },
+  {
     date: "2026-12-01",
     items: [
       "When a supplier's file lists the same UPC under two or more SKUs (usually a replaced SKU still listed next to its replacement, like Olliix BR54-0664 and BR54-0664N), the hub no longer blocks them all as duplicates. The SKU that matches Miva's MPN updates the product as a Warning (VENDOR_SKU_REPLACED), showing the other SKUs and their quantities, so you can confirm Miva's MPN is on the current SKU. It warns every time, because the hub can't tell which SKU is the new one. The other SKUs show as \"Same UPC, other SKU\" for reference and need no action.",
