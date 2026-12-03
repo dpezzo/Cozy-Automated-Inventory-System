@@ -595,3 +595,36 @@ button.size-alert-collapsed svg:last-child { margin-left: auto; }
   justify-content: center;
   min-height: 100vh;
 }
+
+/* Run Review: compact header and one-line summary so more rows fit on screen. */
+.run-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}
+.run-header > .intro-card { margin: 0; }
+/* Expanded instructions drop onto their own full-width line at the end of the header. */
+.run-header > .intro-card:not(.intro-collapsed) { flex-basis: 100%; order: 99; }
+.run-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.run-meta strong { color: var(--text); }
+.run-links { margin-left: auto; font-size: 13px; white-space: nowrap; }
+.run-summary-compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 8px 14px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.run-summary-compact strong { color: var(--text); }

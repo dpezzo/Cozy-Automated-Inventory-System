@@ -2,6 +2,16 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-03 - Run Review: hide auto-approved rows, compact header
+
+### Why
+Cale ticked "Remember for future runs" on two Olliix replaced-SKU rows, pushed the batch, and re-ran. The standing approval worked (both rows said "Auto-approved"), but they still sat in the review list with the Acknowledge button and checkbox, so they looked like open work. Darren also asked for less vertical space above the table: only 2 to 4 rows were visible at normal zoom.
+
+### Changed
+- Run Review hides rows a standing approval already approved, with a "Show auto-approved (n)" filter toggle. They still go into the batch. When shown, they offer only Reset to pending (no Acknowledge or Remember).
+- Run id, Instructions, status, vendor, run date, parser, settings ID, batches and the back/legacy links now share one header row (the separate status card and Batches table are gone). Expanded instructions drop onto their own line.
+- Summary collapses to a single line of counts by default; "Summary" expands the full tiles (remembered per browser).
+
 ## 2026-12-02 - Standing approvals ("Remember for future runs"), Final approver flag, edit dialogs
 
 ### Why

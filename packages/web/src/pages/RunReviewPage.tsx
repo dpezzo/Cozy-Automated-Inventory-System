@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, Link, useSearchParams } from "react-router-dom";
-import { CheckCheck, Check, FileOutput, Download, Search, Undo2, ChevronDown, ArrowUp, ArrowDown } from "lucide-react";
+import { CheckCheck, Check, FileOutput, Download, Search, Undo2, ChevronDown, ArrowUp, ArrowDown, ChevronRight, ChevronUp } from "lucide-react";
 import {
   api,
   type RunRecord,
@@ -92,6 +92,8 @@ function skuSiblingsText(info: NonNullable<ReviewRowView["row"]["skuSiblings"]>)
   const others = info.siblings.map((s) => `${s.sku} (qty ${s.totalQtyRaw ?? "?"})`).join(", ");
   return `This SKU: ${info.rowSku ?? "-"} · Miva MPN: ${info.mivaMpn ?? "(blank)"} · Same UPC also on: ${others}`;
 }
+
+const SUMMARY_EXPANDED_KEY = "cw-run-review-summary-expanded";
 
 const REMEMBER_TOOLTIP =
   "Tick, then click Acknowledge & approve: this warning is approved now and in every future run, for as long as the products, their SKUs/UPCs and the warnings stay exactly the same. If anything about them changes, the row comes back for review. It approves the warning, not the values: quantities and statuses are still recalculated every run. Revoke it any time in Manage Vendors > Standing approvals.";
@@ -223,6 +225,27 @@ export default function RunReviewPage() {
   // Rows whose "Remember for future runs" box is ticked (final approvers only).
   const [rememberIds, setRememberIds] = useState<Set<string>>(new Set());
   const [standingApprovals, setStandingApprovals] = useState<Map<string, StandingApproval>>(new Map());
+  // Rows a standing approval already approved need no attention, so they're hidden unless asked for.
+  const [showAutoApproved, setShowAutoApproved] = useState(false);
+  // Summary tiles collapse to one line by default (remembered per browser) to leave room for rows.
+  const [summaryExpanded, setSummaryExpanded] = useState(() => {
+    try {
+      return localStorage.getItem(SUMMARY_EXPANDED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  function toggleSummary() {
+    setSummaryExpanded((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(SUMMARY_EXPANDED_KEY, next ? "1" : "0");
+      } catch {
+        // convenience only
+      }
+      return next;
+    });
+  }
   const [vendorReportMenuOpen, setVendorReportMenuOpen] = useState(false);
   const [vendorReportCategories, setVendorReportCategories] = useState<string[]>(VENDOR_EXCEPTION_DEFAULT_CATEGORIES);
   const [vendorReportAll, setVendorReportAll] = useState(false);
@@ -258,7 +281,7 @@ export default function RunReviewPage() {
       observer.disconnect();
       window.removeEventListener("resize", recompute);
     };
-  }, [run, summary, runBatches, highlightDiff]);
+  }, [run, summary, runBatches, highlightDiff, summaryExpanded]);
 
   // Product phase is vendor-specific (today only Gobi's file has one), so the column only
   // appears when at least one row in this run actually carries a phase.
@@ -453,8 +476,10 @@ export default function RunReviewPage() {
     return () => document.removeEventListener("mousedown", handleClick);
   }, [vendorReportMenuOpen]);
 
+  const autoApprovedCount = useMemo(() => rows.filter((r) => !!r.decision.standingApprovalId).length, [rows]);
+
   const displayedRows = useMemo(() => {
-    let result = rows;
+    let result = showAutoApproved ? rows : rows.filter((r) => !r.decision.standingApprovalId);
     for (const col of columns) {
       const allowed = columnFilterValues[col.key];
       if (allowed) result = result.filter((v) => allowed.has(displayValue(col.get(v))));
@@ -474,7 +499,7 @@ export default function RunReviewPage() {
       }
     }
     return result;
-  }, [rows, columnFilterValues, sortKey, sortDir, columns]);
+  }, [rows, columnFilterValues, sortKey, sortDir, columns, showAutoApproved]);
 
   const selectableRowIds = useMemo(
     () => displayedRows.filter(({ row, decision }) => row.reviewClass === "CLEAN" && !decision.locked).map(({ row }) => row.id),
@@ -584,101 +609,99 @@ export default function RunReviewPage() {
 
   return (
     <div>
-      <div style={{ marginBottom: 4, fontSize: 13 }}>
-        <Link to="/runs">← Back to run history</Link>
-        {" · "}
-        <Link
-          to={`/audits?runId=${run.id}`}
-          title="Read-only sanity check comparing this run's results against the previous manual process. Doesn't change any data."
-        >
-          Legacy comparison for this run
-        </Link>
-      </div>
-      <h2>Run {run.id.slice(0, 8)}</h2>
-      <InstructionsCard
+      {/* One compact header row (run id, instructions, run details, batches, links) so the rows table gets the vertical space. */}
+      <div className="run-header">
+        <h2 style={{ margin: 0, fontSize: 20 }}>Run {run.id.slice(0, 8)}</h2>
+        <InstructionsCard
         pageKey="run-review"
         description="Review this run's reconciliation results row by row."
         steps={[
           "Filter and search the rows below to focus on what needs attention.",
           "Approve or reject each row, or approve all clean rows at once.",
           "Generate a batch once you're done reviewing.",
+          "Rows approved automatically by a standing approval are hidden by default; tick 'Show auto-approved' to see them.",
         ]}
       />
-      <div className="card">
-        <div className="grid cols-5">
-          <div>
-            <strong>Status:</strong>{" "}
-            <span className={`pill ${runStatusPillClass(run.status)}`} title={RUN_STATUS_TOOLTIPS[run.status]}>
-              {run.status}
-            </span>
-          </div>
-          <div>
-            <strong>Vendor:</strong> {vendorLabelForRuleId(run.ruleId)}
-          </div>
-          <div title="Which version of the vendor's file parser read this run's file. v1 for vendors with a single parser and for files uploaded before versions were recorded.">
-            <strong>File parser:</strong> {run.parserVersion ?? "v1"}
-          </div>
-          <div title={`A fingerprint of this vendor's settings (thresholds, matching strategy, brands) when the run was made. It changes whenever those settings change, so two runs with the same value used the same settings. Only relevant for debugging. Full value: ${run.ruleConfigHash}`}>
-            <strong>Settings ID:</strong> {run.ruleConfigHash.slice(0, 10)}
-          </div>
-          <div>
-            <strong>Run date:</strong> {run.runDate}
-          </div>
-        </div>
-        {run.status === "failed" && <ErrorBanner message={`Run failed: ${run.failureReason}`} />}
-      </div>
-
-      {runBatches.length > 0 && (
-        <div className="card">
-          <h3>Batches</h3>
-          <table>
-            <thead>
-              <tr>
-                <th>Created</th>
-                <th>Batch ID</th>
-                <th>Import status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {runBatches.map((b) => (
-                <tr key={b.id}>
-                  <td>{formatEastern(b.createdAt)}</td>
-                  <td title={b.id}>
-                    <Link to={`/batches/${b.id}`}>{b.id.slice(0, 8)}</Link>
-                  </td>
-                  <td>
-                    <span className={`pill ${importStatusPillClass(b.importStatus)}`} title={IMPORT_STATUS_TOOLTIPS[b.importStatus]}>
-                      {b.importStatus}
+        <div className="run-meta">
+          <span title={RUN_STATUS_TOOLTIPS[run.status]}>
+            <span className={`pill ${runStatusPillClass(run.status)}`}>{run.status}</span>
+          </span>
+          <span>
+            <strong>{vendorLabelForRuleId(run.ruleId)}</strong>
+          </span>
+          <span>{run.runDate}</span>
+          <span title="Which version of the vendor's file parser read this run's file. v1 for vendors with a single parser and for files uploaded before versions were recorded.">
+            Parser {run.parserVersion ?? "v1"}
+          </span>
+          <span title={`A fingerprint of this vendor's settings (thresholds, matching strategy, brands) when the run was made. It changes whenever those settings change, so two runs with the same value used the same settings. Only relevant for debugging. Full value: ${run.ruleConfigHash}`}>
+            Settings {run.ruleConfigHash.slice(0, 10)}
+          </span>
+          {runBatches.length > 0 && (
+            <span>
+              Batch{runBatches.length === 1 ? "" : "es"}:{" "}
+              {runBatches.map((b, i) => (
+                <span key={b.id} title={`Created ${formatEastern(b.createdAt)}${b.rolledBackAt ? `, rolled back ${formatEastern(b.rolledBackAt)}` : ""}`}>
+                  {i > 0 && ", "}
+                  <Link to={`/batches/${b.id}`}>{b.id.slice(0, 8)}</Link>{" "}
+                  <span className={`pill ${importStatusPillClass(b.importStatus)}`} title={IMPORT_STATUS_TOOLTIPS[b.importStatus]}>
+                    {b.importStatus}
+                  </span>
+                  {b.rolledBackAt && (
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 3, marginLeft: 4, color: "var(--muted)" }}>
+                      <Undo2 size={12} /> rolled back
                     </span>
-                    {b.rolledBackAt && (
-                      <span
-                        title={`Rolled back ${formatEastern(b.rolledBackAt)}`}
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 4,
-                          marginLeft: 6,
-                          fontSize: 12,
-                          color: "var(--muted)",
-                        }}
-                      >
-                        <Undo2 size={12} /> rolled back
-                      </span>
-                    )}
-                  </td>
-                </tr>
+                  )}
+                </span>
               ))}
-            </tbody>
-          </table>
+            </span>
+          )}
         </div>
-      )}
+        <div className="run-links">
+          <Link to="/runs">← Back to run history</Link>
+          {" · "}
+          <Link
+            to={`/audits?runId=${run.id}`}
+            title="Read-only sanity check comparing this run's results against the previous manual process. Doesn't change any data."
+          >
+            Legacy comparison
+          </Link>
+        </div>
+      </div>
+      {run.status === "failed" && <ErrorBanner message={`Run failed: ${run.failureReason}`} />}
 
       {error && <ErrorBanner message={error} />}
       {info && <InfoBanner message={info} />}
 
-      {summary && (
+      {summary && !summaryExpanded && (
+        <div className="card run-summary-compact">
+          <button type="button" className="intro-toggle" onClick={toggleSummary} title="Show the full summary tiles">
+            <ChevronRight size={14} /> Summary
+          </button>
+          {[
+            [summary.mivaBrandTotal ?? "—", "Miva catalog"],
+            [summary.total, "rows"],
+            [summary.byMatchOutcome?.MATCHED ?? 0, "matched"],
+            [summary.byMatchOutcome?.["MISSING - REVIEW REQUIRED"] ?? 0, "Miva only"],
+            [summary.changed, "changed"],
+            [summary.byReviewClass?.CLEAN ?? 0, "clean"],
+            [summary.byReviewClass?.WARNING ?? 0, "warning"],
+            [summary.byReviewClass?.BLOCKED ?? 0, "blocked"],
+            [summary.byReviewClass?.UNCHANGED ?? 0, "unchanged"],
+            [summary.byDecisionStatus?.APPROVED ?? 0, "approved"],
+            [summary.byDecisionStatus?.APPROVED_WARNING_ACK ?? 0, "approved (ack)"],
+          ].map(([value, label]) => (
+            <span key={String(label)}>
+              <strong>{value}</strong> {label}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {summary && summaryExpanded && (
         <div className="card">
-          <h3>Summary</h3>
+          <button type="button" className="intro-toggle" onClick={toggleSummary} style={{ marginBottom: 10 }}>
+            <ChevronUp size={14} /> Hide summary
+          </button>
           <div className="grid cols-11">
             <div
               className="stat"
@@ -860,6 +883,9 @@ export default function RunReviewPage() {
           ))}
           <label title="Adds a 'Changed fields' column listing which of the six managed fields actually differ -- Current/Proposed status only shows one of them.">
             <input type="checkbox" checked={highlightDiff} onChange={(e) => setHighlightDiff(e.target.checked)} /> Highlight differences
+          </label>
+          <label title="Rows a standing approval ('Remember for future runs') already approved this run. They're hidden by default because they need no action; they still go into the next batch.">
+            <input type="checkbox" checked={showAutoApproved} onChange={(e) => setShowAutoApproved(e.target.checked)} /> Show auto-approved ({autoApprovedCount})
           </label>
           <label
             style={{ marginLeft: 16 }}
@@ -1082,7 +1108,7 @@ export default function RunReviewPage() {
                         Approve
                       </button>
                     )}
-                    {!decision.locked && row.reviewClass === "WARNING" && (
+                    {!decision.locked && row.reviewClass === "WARNING" && !decision.standingApprovalId && (
                       <button
                         className="success-soft"
                         onClick={() => singleDecision(row.id, "APPROVED_WARNING_ACK", rememberIds.has(row.id))}
@@ -1091,7 +1117,7 @@ export default function RunReviewPage() {
                         Acknowledge &amp; approve
                       </button>
                     )}
-                    {!decision.locked && row.reviewClass === "WARNING" && row.isEligibleForApproval && row.standingApproval && currentUser?.isFinalApprover && (
+                    {!decision.locked && row.reviewClass === "WARNING" && !decision.standingApprovalId && row.isEligibleForApproval && row.standingApproval && currentUser?.isFinalApprover && (
                       <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, marginTop: 4 }} title={REMEMBER_TOOLTIP}>
                         <input
                           type="checkbox"

@@ -12,6 +12,13 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-03",
+    items: [
+      "Run Review: rows already approved by a \"Remember for future runs\" standing approval are now hidden, since they need no action. They still go into the batch. Tick \"Show auto-approved\" to see them.",
+      "Run Review takes less room above the table: run details, batches and links share one header line, and the summary is a single line of counts (click Summary for the full tiles).",
+    ],
+  },
+  {
     date: "2026-12-02",
     items: [
       "New \"Remember for future runs\" checkbox under Acknowledge & approve, for Shared SKU/UPC and Replaced SKU warnings. Tick it and approve, and that warning is approved automatically on every later run, until something about those products changes (a SKU or UPC, a product joining or leaving the group, or another warning appearing). Then it comes back for review. Plain Acknowledge & approve still only covers the current run. It approves the warning, not the values: quantities and statuses are still recalculated every run.",
