@@ -35,6 +35,8 @@ import type {
   UpdateCatalogViewPatch,
   AutopilotMessageRecord,
   InsertAutopilotMessageInput,
+  StandingApprovalRecord,
+  InsertStandingApprovalInput,
 } from "./types";
 
 /**
@@ -83,8 +85,18 @@ export interface Repository {
     status: "PENDING" | "APPROVED" | "APPROVED_WARNING_ACK" | "REJECTED",
     warningsAtDecision: string[],
     decidedBy: string,
+    /** Only when a standing approval decided the row; any other decision clears it. */
+    standingApprovalId?: string | null,
   ): Promise<void>;
   lockDecisionsForBatch(reconciliationRowIds: string[], batchId: string): Promise<void>;
+
+  // Standing approvals (see packages/shared/src/standingApprovals.ts)
+  /** Newest first, revoked ones included. */
+  listStandingApprovals(): Promise<StandingApprovalRecord[]>;
+  /** Revokes any active approval with the same vendor + scope + group key (as the new creator), then inserts. */
+  insertStandingApproval(input: InsertStandingApprovalInput): Promise<StandingApprovalRecord>;
+  /** No-op if already revoked. Null if it does not exist. */
+  revokeStandingApproval(id: string, revokedBy: string): Promise<StandingApprovalRecord | null>;
 
   // Batches
   insertBatch(input: InsertBatchInput): Promise<BatchRecord>;

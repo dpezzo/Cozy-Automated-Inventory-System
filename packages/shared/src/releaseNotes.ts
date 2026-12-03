@@ -14,6 +14,9 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
     date: "2026-12-02",
     items: [
+      "New \"Remember for future runs\" checkbox under Acknowledge & approve, for Shared SKU/UPC and Replaced SKU warnings. Tick it and approve, and that warning is approved automatically on every later run, until something about those products changes (a SKU or UPC, a product joining or leaving the group, or another warning appearing). Then it comes back for review. Plain Acknowledge & approve still only covers the current run. It approves the warning, not the values: quantities and statuses are still recalculated every run.",
+      "Only users marked \"Final approver\" in Manage Users see the checkbox. Auto-approved rows say \"Auto-approved (standing approval by ...)\" under the decision. Manage Vendors has a new Standing approvals list where any admin can revoke one.",
+      "Edit user, Add user and Add vendor now open in a pop-up window, like Edit vendor.",
       "Run Review: products that share one SKU/UPC (the SHARED_MIVA_KEY warning) now say so under the warning. A product that already matches Miva says there is nothing to approve, and a product that needs approval says approving it only updates that one product.",
     ],
   },

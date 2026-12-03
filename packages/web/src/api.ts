@@ -97,7 +97,7 @@ export const api = {
     request<UserAccount>("/users", { method: "POST", body: JSON.stringify(input) }),
   updateUser: (
     id: string,
-    patch: Partial<{ email: string; role: "admin" | "member"; isActive: boolean; displayName: string | null; password: string }>,
+    patch: Partial<{ email: string; role: "admin" | "member"; isActive: boolean; displayName: string | null; password: string; isFinalApprover: boolean }>,
   ) => request<UserAccount>(`/users/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
   deleteUser: (id: string) => request(`/users/${id}`, { method: "DELETE" }),
 
@@ -251,8 +251,10 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ rowIds, decision }),
     }),
-  setDecision: (runId: string, rowId: string, decision: string) =>
-    request(`/runs/${runId}/decisions/${rowId}`, { method: "POST", body: JSON.stringify({ decision }) }),
+  setDecision: (runId: string, rowId: string, decision: string, rememberForFutureRuns = false) =>
+    request(`/runs/${runId}/decisions/${rowId}`, { method: "POST", body: JSON.stringify({ decision, rememberForFutureRuns }) }),
+  listStandingApprovals: () => request<StandingApproval[]>("/standing-approvals"),
+  revokeStandingApproval: (id: string) => request<StandingApproval>(`/standing-approvals/${id}`, { method: "DELETE" }),
   batchableCount: (runId: string) => request<{ count: number }>(`/runs/${runId}/batchable-count`),
   generateBatch: (runId: string) => request<BatchRecord>(`/runs/${runId}/batches`, { method: "POST" }),
   listRunBatches: (runId: string) => request<BatchRecord[]>(`/runs/${runId}/batches`),
@@ -388,6 +390,8 @@ export interface AuthUserView {
   id: string;
   email: string;
   role: "admin" | "member";
+  /** Only /auth/me reports it; login responses omit it until the next /auth/me. */
+  isFinalApprover?: boolean;
 }
 
 export interface UserAccount {
@@ -396,6 +400,7 @@ export interface UserAccount {
   role: "admin" | "member";
   displayName: string | null;
   isActive: boolean;
+  isFinalApprover: boolean;
 }
 
 export interface ReleaseNoteEntry {
@@ -549,6 +554,23 @@ export interface ReconciliationRowView {
   productPhase?: string | null;
   /** Same UPC on several SKUs in the vendor file (VENDOR_SKU_REPLACED): this row's SKU, Miva's MPN, and the other SKUs with their quantities. */
   skuSiblings?: { upc: string | null; rowSku: string | null; mivaMpn: string | null; siblings: { sku: string; totalQtyRaw: string | null }[] } | null;
+  /** What approving this row "for future runs" would cover; null when it can't be. */
+  standingApproval?: { vendorKey: string; scope: StandingApproval["scope"]; groupKey: string; fingerprint: string; summary: string } | null;
+}
+
+export interface StandingApproval {
+  id: string;
+  vendorKey: string;
+  scope: "SHARED_MIVA_KEY" | "VENDOR_SKU_REPLACED";
+  groupKey: string;
+  fingerprint: string;
+  summary: string;
+  sourceRunId: string | null;
+  createdBy: string;
+  createdByName: string | null;
+  createdAt: string;
+  revokedBy: string | null;
+  revokedAt: string | null;
 }
 
 export interface DecisionView {
@@ -560,6 +582,8 @@ export interface DecisionView {
   decidedAt: string | null;
   batchId: string | null;
   locked: boolean;
+  /** Set when a standing approval decided this row automatically. */
+  standingApprovalId?: string | null;
 }
 
 export interface ReviewRowView {

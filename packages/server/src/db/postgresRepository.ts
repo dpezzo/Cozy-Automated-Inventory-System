@@ -41,6 +41,8 @@ import type {
   UpdateCatalogViewPatch,
   AutopilotMessageRecord,
   InsertAutopilotMessageInput,
+  StandingApprovalRecord,
+  InsertStandingApprovalInput,
 } from "./types";
 import { DEFAULT_DATA_SIZE_ALERT_THRESHOLDS } from "./types";
 
@@ -150,6 +152,10 @@ export class PostgresRepository implements Repository {
     if (patch.passwordHash !== undefined) {
       params.push(patch.passwordHash ?? PASSWORD_HASH_SENTINEL);
       sets.push(`password_hash = $${params.length}`);
+    }
+    if (patch.isFinalApprover !== undefined) {
+      params.push(patch.isFinalApprover);
+      sets.push(`is_final_approver = $${params.length}`);
     }
     if (sets.length === 0) {
       const existing = await this.findUserById(id);
@@ -263,8 +269,8 @@ export class PostgresRepository implements Repository {
           `INSERT INTO reconciliation_rows
             (run_id, source_row_number, item_no, raw_upc, normalized_upc, description, product_code,
              match_outcome, review_class, warning_codes, blocker_codes, total_qty_raw,
-             expected_date, expected_date_sources, current_values, proposed_values, changed, is_eligible_for_approval, product_phase, sku_siblings)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)
+             expected_date, expected_date_sources, current_values, proposed_values, changed, is_eligible_for_approval, product_phase, sku_siblings, standing_approval)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
            RETURNING id`,
           [
             runId,
@@ -287,6 +293,7 @@ export class PostgresRepository implements Repository {
             r.isEligibleForApproval,
             r.productPhase ?? null,
             r.skuSiblings ? JSON.stringify(r.skuSiblings) : null,
+            r.standingApproval ? JSON.stringify(r.standingApproval) : null,
           ],
         );
         const id = resultRows[0].id as string;
@@ -332,7 +339,7 @@ export class PostgresRepository implements Repository {
     }
 
     const { rows } = await this.getPool().query(
-      `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked
+      `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked, d.standing_approval_id
        FROM reconciliation_rows rr
        JOIN decisions d ON d.reconciliation_row_id = rr.id
        WHERE ${clauses.join(" AND ")}
@@ -345,7 +352,7 @@ export class PostgresRepository implements Repository {
 
   async getRunRow(runId: string, rowId: string): Promise<ReviewRowView | null> {
     const { rows } = await this.getPool().query(
-      `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked
+      `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked, d.standing_approval_id
        FROM reconciliation_rows rr
        JOIN decisions d ON d.reconciliation_row_id = rr.id
        WHERE rr.run_id = $1 AND rr.id = $2`,
@@ -358,7 +365,7 @@ export class PostgresRepository implements Repository {
   async getRowsByIds(runId: string, ids: string[]): Promise<ReviewRowView[]> {
     if (ids.length === 0) return [];
     const { rows } = await this.getPool().query(
-      `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked
+      `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked, d.standing_approval_id
        FROM reconciliation_rows rr
        JOIN decisions d ON d.reconciliation_row_id = rr.id
        WHERE rr.run_id = $1 AND rr.id = ANY($2)`,
@@ -372,13 +379,57 @@ export class PostgresRepository implements Repository {
     status: DecisionRecord["status"],
     warningsAtDecision: string[],
     decidedBy: string,
+    standingApprovalId: string | null = null,
   ): Promise<void> {
     await this.getPool().query(
       `UPDATE decisions
-       SET status = $2, warnings_at_decision = $3, decided_by = $4, decided_at = now()
+       SET status = $2, warnings_at_decision = $3, decided_by = $4, decided_at = now(), standing_approval_id = $5
        WHERE reconciliation_row_id = $1 AND locked = false`,
-      [reconciliationRowId, status, warningsAtDecision, decidedBy],
+      [reconciliationRowId, status, warningsAtDecision, decidedBy, standingApprovalId],
     );
+  }
+
+  async listStandingApprovals(): Promise<StandingApprovalRecord[]> {
+    const { rows } = await this.getPool().query(
+      `SELECT sa.*, COALESCE(u.display_name, u.email) AS created_by_name
+       FROM standing_approvals sa LEFT JOIN users u ON u.id = sa.created_by
+       ORDER BY sa.created_at DESC`,
+    );
+    return rows.map(mapStandingApprovalRow);
+  }
+
+  async insertStandingApproval(input: InsertStandingApprovalInput): Promise<StandingApprovalRecord> {
+    const client = await this.getPool().connect();
+    let id: string;
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `UPDATE standing_approvals SET revoked_at = now(), revoked_by = $4
+         WHERE vendor_key = $1 AND scope = $2 AND group_key = $3 AND revoked_at IS NULL`,
+        [input.vendorKey, input.scope, input.groupKey, input.createdBy],
+      );
+      const { rows } = await client.query(
+        `INSERT INTO standing_approvals (vendor_key, scope, group_key, fingerprint, summary, source_run_id, created_by)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        [input.vendorKey, input.scope, input.groupKey, input.fingerprint, input.summary, input.sourceRunId, input.createdBy],
+      );
+      id = rows[0].id as string;
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+    return (await this.listStandingApprovals()).find((a) => a.id === id)!;
+  }
+
+  async revokeStandingApproval(id: string, revokedBy: string): Promise<StandingApprovalRecord | null> {
+    await this.getPool().query(
+      "UPDATE standing_approvals SET revoked_at = now(), revoked_by = $2 WHERE id = $1 AND revoked_at IS NULL",
+      [id, revokedBy],
+    );
+    return (await this.listStandingApprovals()).find((a) => a.id === id) ?? null;
   }
 
   async lockDecisionsForBatch(reconciliationRowIds: string[], batchId: string): Promise<void> {
@@ -1256,6 +1307,25 @@ function mapUserRow(row: Record<string, unknown>): UserRecord {
     googleId: (row.google_id as string | null) ?? null,
     displayName: (row.display_name as string | null) ?? null,
     isActive: row.is_active as boolean,
+    isFinalApprover: row.is_final_approver === true,
+  };
+}
+
+function mapStandingApprovalRow(row: Record<string, unknown>): StandingApprovalRecord {
+  const iso = (v: unknown) => (v ? (v as Date).toISOString() : null);
+  return {
+    id: row.id as string,
+    vendorKey: row.vendor_key as string,
+    scope: row.scope as StandingApprovalRecord["scope"],
+    groupKey: row.group_key as string,
+    fingerprint: row.fingerprint as string,
+    summary: row.summary as string,
+    sourceRunId: (row.source_run_id as string | null) ?? null,
+    createdBy: row.created_by as string,
+    createdByName: (row.created_by_name as string | null) ?? null,
+    createdAt: iso(row.created_at)!,
+    revokedBy: (row.revoked_by as string | null) ?? null,
+    revokedAt: iso(row.revoked_at),
   };
 }
 
@@ -1351,6 +1421,7 @@ function mapReviewRowView(row: Record<string, unknown>): ReviewRowView {
     isEligibleForApproval: row.is_eligible_for_approval as boolean,
     productPhase: (row.product_phase as string | null) ?? null,
     skuSiblings: (row.sku_siblings as ReconciliationRow["skuSiblings"]) ?? null,
+    standingApproval: (row.standing_approval as ReconciliationRow["standingApproval"]) ?? null,
   };
   const decision: DecisionRecord = {
     id: row.decision_id as string,
@@ -1361,6 +1432,7 @@ function mapReviewRowView(row: Record<string, unknown>): ReviewRowView {
     decidedAt: row.decided_at ? (row.decided_at as Date).toISOString() : null,
     batchId: (row.batch_id as string) ?? null,
     locked: row.locked as boolean,
+    standingApprovalId: (row.standing_approval_id as string | null) ?? null,
   };
   return { row: reconRow, decision };
 }

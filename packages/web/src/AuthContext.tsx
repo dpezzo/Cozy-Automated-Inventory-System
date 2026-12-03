@@ -5,6 +5,8 @@ export interface AuthUser {
   id: string;
   email: string;
   role: "admin" | "member";
+  /** "Final approver" (may approve warnings for future runs). From /auth/me. */
+  isFinalApprover?: boolean;
 }
 
 interface AuthState {
@@ -50,13 +52,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (email: string, password: string) => {
-    const u = await api.login(email, password);
-    setUser(u);
+    await api.login(email, password);
+    // /auth/me also reports isFinalApprover, which the login response does not.
+    setUser(await api.me());
   }, []);
 
   const loginWithGoogle = useCallback(async (credential: string) => {
-    const u = await api.loginWithGoogle(credential);
-    setUser(u);
+    await api.loginWithGoogle(credential);
+    setUser(await api.me());
   }, []);
 
   const logout = useCallback(async (reason?: "idle") => {

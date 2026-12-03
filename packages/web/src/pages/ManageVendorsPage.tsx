@@ -1,8 +1,9 @@
 import { Fragment, useEffect, useState } from "react";
+import { EditModal } from "../components/EditModal";
 import { Link } from "react-router-dom";
 import { Truck, Plus, CheckCircle2, XCircle, Pencil, X, Ban, RefreshCw } from "lucide-react";
 import { useAuth } from "../AuthContext";
-import { api, ApiRequestError, type VendorConfig, type CreateVendorInput } from "../api";
+import { api, ApiRequestError, type VendorConfig, type CreateVendorInput, type StandingApproval } from "../api";
 import { InstructionsCard } from "../components/InstructionsCard";
 import { ErrorBanner } from "../components/ErrorBanner";
 
@@ -39,48 +40,6 @@ const TIMEZONE_HINT = "Used to determine this vendor's \"business day\" cutoff w
 
 function FieldHint({ children }: { children: React.ReactNode }) {
   return <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4, fontWeight: 400 }}>{children}</div>;
-}
-
-/**
- * Pop-up window around the edit form so it is clear which vendor is being edited. Escape closes it; clicking the
- * dimmed background deliberately does not, so a stray click never throws away unsaved changes.
- */
-function VendorEditModal({ vendor, onClose, children }: { vendor: VendorConfig; onClose: () => void; children: React.ReactNode }) {
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Edit ${vendor.vendorLabel}`}
-      style={{
-        position: "fixed",
-        inset: 0,
-        background: "rgba(0, 0, 0, 0.4)",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        zIndex: 100,
-        padding: 16,
-      }}
-    >
-      <div className="card" style={{ width: "min(960px, 100%)", maxHeight: "92vh", overflow: "auto", margin: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-          <h3 style={{ margin: 0 }}>Edit vendor: {vendor.vendorLabel}</h3>
-          <button type="button" onClick={onClose} aria-label="Close" style={{ padding: "4px 8px" }}>
-            <X size={16} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
 }
 
 function splitWords(text: string): string[] {
@@ -178,7 +137,7 @@ function StatusFields({
   );
 }
 
-/** Edit form for any vendor, any file_shape (shown inside VendorEditModal). columnMapping fields only show for simple_csv vendors. */
+/** Edit form for any vendor, any file_shape (shown inside EditModal). columnMapping fields only show for simple_csv vendors. */
 function EditVendorForm({ vendor, onDone, onCancel }: { vendor: VendorConfig; onDone: () => void; onCancel: () => void }) {
   const [vendorLabel, setVendorLabel] = useState(vendor.vendorLabel);
   const [inStockThreshold, setInStockThreshold] = useState(String(vendor.inStockThreshold));
@@ -721,6 +680,102 @@ function AddVendorForm({
   );
 }
 
+const STANDING_SCOPE_LABELS: Record<StandingApproval["scope"], string> = {
+  SHARED_MIVA_KEY: "Shared SKU/UPC",
+  VENDOR_SKU_REPLACED: "Replaced SKU",
+};
+
+/** Warnings a final approver approved "for future runs" (Run Review). Any admin can revoke one; revoking only makes runs stricter. */
+function StandingApprovalsCard({ vendors }: { vendors: VendorConfig[] }) {
+  const [items, setItems] = useState<StandingApproval[]>([]);
+  const [showRevoked, setShowRevoked] = useState(false);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const label = (key: string) => vendors.find((v) => v.vendorKey === key)?.vendorLabel ?? key;
+  const fmt = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "2-digit" });
+
+  function load() {
+    api
+      .listStandingApprovals()
+      .then(setItems)
+      .catch((err) => setError(err instanceof ApiRequestError ? err.body.message : "Failed to load standing approvals."));
+  }
+  useEffect(load, []);
+
+  async function revoke(a: StandingApproval) {
+    if (!window.confirm(`Revoke this standing approval?
+
+${a.summary}
+
+Future runs will flag this warning for review again. Rows already approved are not changed.`)) return;
+    setBusyId(a.id);
+    setError(null);
+    try {
+      await api.revokeStandingApproval(a.id);
+      load();
+    } catch (err) {
+      setError(err instanceof ApiRequestError ? err.body.message : "Failed to revoke.");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const shown = items.filter((a) => showRevoked || a.revokedAt === null);
+  return (
+    <div className="card">
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <h3 style={{ margin: 0 }}>Standing approvals</h3>
+        <label style={{ fontSize: 13 }}>
+          <input type="checkbox" checked={showRevoked} onChange={(e) => setShowRevoked(e.target.checked)} /> Show revoked
+        </label>
+      </div>
+      <FieldHint>
+        Warnings a final approver approved for future runs in Run Review. Each one is approved automatically on every run until something about those
+        products changes (a product's SKU or UPC, a product joining or leaving the group, or another warning appearing). Revoke one to send it back to
+        normal review.
+      </FieldHint>
+      {error && <ErrorBanner message={error} />}
+      <table style={{ marginTop: 8 }}>
+        <thead>
+          <tr>
+            <th>Vendor</th>
+            <th>Warning</th>
+            <th>Covers</th>
+            <th>Approved by</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.length === 0 && (
+            <tr>
+              <td colSpan={6}>None yet.</td>
+            </tr>
+          )}
+          {shown.map((a) => (
+            <tr key={a.id}>
+              <td>{label(a.vendorKey)}</td>
+              <td>{STANDING_SCOPE_LABELS[a.scope]}</td>
+              <td>{a.summary}</td>
+              <td>
+                {a.createdByName ?? "-"}, {fmt(a.createdAt)}
+              </td>
+              <td>{a.revokedAt ? `Revoked ${fmt(a.revokedAt)}` : "Active"}</td>
+              <td>
+                {!a.revokedAt && (
+                  <button className="danger" disabled={busyId === a.id} onClick={() => revoke(a)}>
+                    Revoke
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function ManageVendorsPage() {
   const { user } = useAuth();
   const [vendors, setVendors] = useState<VendorConfig[]>([]);
@@ -791,11 +846,9 @@ export default function ManageVendorsPage() {
         <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Truck size={24} strokeWidth={2.25} /> Manage Vendors
         </h2>
-        {!showAddVendor && (
-          <button className="primary" onClick={() => setShowAddVendor(true)}>
-            <Plus size={16} /> Add vendor
-          </button>
-        )}
+        <button className="primary" onClick={() => setShowAddVendor(true)}>
+          <Plus size={16} /> Add vendor
+        </button>
       </div>
       <InstructionsCard
         pageKey="manage-vendors"
@@ -887,8 +940,10 @@ export default function ManageVendorsPage() {
         </table>
       </div>
 
+      <StandingApprovalsCard vendors={vendors} />
+
       {editingVendor && (
-        <VendorEditModal vendor={editingVendor} onClose={() => setEditingKey(null)}>
+        <EditModal title={`Edit vendor: ${editingVendor.vendorLabel}`} onClose={() => setEditingKey(null)}>
           <EditVendorForm
             vendor={editingVendor}
             onDone={() => {
@@ -897,12 +952,11 @@ export default function ManageVendorsPage() {
             }}
             onCancel={() => setEditingKey(null)}
           />
-        </VendorEditModal>
+        </EditModal>
       )}
 
       {showAddVendor && (
-        <div className="card">
-          <h3>Add vendor</h3>
+        <EditModal title="Add vendor" onClose={() => setShowAddVendor(false)}>
           <AddVendorForm
             pluginFiles={pluginFiles}
             onDone={() => {
@@ -912,7 +966,7 @@ export default function ManageVendorsPage() {
             onCancel={() => setShowAddVendor(false)}
             onReloadPlugins={reloadPlugins}
           />
-        </div>
+        </EditModal>
       )}
     </div>
   );

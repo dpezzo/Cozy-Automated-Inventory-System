@@ -5,9 +5,12 @@ import { useAuth } from "../AuthContext";
 import { api, ApiRequestError, type UserAccount } from "../api";
 import { InstructionsCard } from "../components/InstructionsCard";
 import { ErrorBanner } from "../components/ErrorBanner";
+import { EditModal } from "../components/EditModal";
 
 const ROLE_HINT =
   "Admins can manage users and vendors, clear data, and configure storage alerts, in addition to running reconciliations. Members can only run reconciliations and reviews.";
+const FINAL_APPROVER_HINT =
+  "Final approvers can approve a Shared SKU/UPC or Replaced SKU warning for future runs, so it is approved automatically until something about those products changes. It will also gate final approval of new products in the Product Builder. Any admin can change this; each change is recorded in the Activity Log.";
 
 export default function ManageUsersPage() {
   const { user: currentUser } = useAuth();
@@ -27,6 +30,7 @@ export default function ManageUsersPage() {
   const [editEmail, setEditEmail] = useState("");
   const [editDisplayName, setEditDisplayName] = useState("");
   const [editPassword, setEditPassword] = useState("");
+  const [editFinalApprover, setEditFinalApprover] = useState(false);
   const [savingEdit, setSavingEdit] = useState(false);
 
   function refresh() {
@@ -99,6 +103,7 @@ export default function ManageUsersPage() {
     setEditEmail(u.email);
     setEditDisplayName(u.displayName ?? "");
     setEditPassword("");
+    setEditFinalApprover(u.isFinalApprover);
     setError(null);
   }
 
@@ -110,12 +115,13 @@ export default function ManageUsersPage() {
     setSavingEdit(true);
     setError(null);
     try {
-      const patch: Partial<{ email: string; displayName: string | null; password: string }> = {};
+      const patch: Partial<{ email: string; displayName: string | null; password: string; isFinalApprover: boolean }> = {};
       const trimmedEmail = editEmail.trim().toLowerCase();
       if (trimmedEmail !== u.email) patch.email = trimmedEmail;
       const trimmedName = editDisplayName.trim();
       if (trimmedName !== (u.displayName ?? "")) patch.displayName = trimmedName || null;
       if (editPassword) patch.password = editPassword;
+      if (editFinalApprover !== u.isFinalApprover) patch.isFinalApprover = editFinalApprover;
       if (Object.keys(patch).length > 0) {
         await api.updateUser(u.id, patch);
         refresh();
@@ -135,18 +141,16 @@ export default function ManageUsersPage() {
         <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Users size={24} strokeWidth={2.25} /> Manage Users
         </h2>
-        {!showAddUser && (
-          <button className="primary" onClick={() => setShowAddUser(true)}>
-            <UserPlus size={16} /> Add user
-          </button>
-        )}
+        <button className="primary" onClick={() => setShowAddUser(true)}>
+          <UserPlus size={16} /> Add user
+        </button>
       </div>
       <InstructionsCard
         pageKey="manage-users"
         description="Add operators and admins, change roles, and deactivate accounts."
         steps={[
           "Click + Add user to invite someone new.",
-          "Click Edit to change a user's email, display name, or password.",
+          "Click Edit to change a user's email, display name, password, or Final approver setting.",
           "Change a user's role or deactivate their account from the table below.",
         ]}
       />
@@ -163,6 +167,7 @@ export default function ManageUsersPage() {
               <th>Email</th>
               <th>Display name</th>
               <th>Role</th>
+              <th title={FINAL_APPROVER_HINT}>Final approver</th>
               <th>Status</th>
               <th></th>
             </tr>
@@ -170,12 +175,12 @@ export default function ManageUsersPage() {
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={5}>Loading...</td>
+                <td colSpan={6}>Loading...</td>
               </tr>
             )}
             {!loading && users.length === 0 && (
               <tr>
-                <td colSpan={5}>No users yet.</td>
+                <td colSpan={6}>No users yet.</td>
               </tr>
             )}
             {users.map((u) => {
@@ -195,6 +200,7 @@ export default function ManageUsersPage() {
                       <option value="member">Member</option>
                     </select>
                   </td>
+                  <td title={FINAL_APPROVER_HINT}>{u.isFinalApprover ? "Yes" : "-"}</td>
                   <td>
                     <span
                       style={{
@@ -232,67 +238,59 @@ export default function ManageUsersPage() {
                 </tr>
               );
             })}
-            {editingId &&
-              (() => {
-                const u = users.find((x) => x.id === editingId);
-                if (!u) return null;
-                return (
-                  <tr key={`${u.id}-edit`}>
-                    <td colSpan={5}>
-                      <div className="grid cols-2" style={{ margin: "8px 0" }}>
-                        <label>
-                          Email
-                          <br />
-                          <input
-                            type="email"
-                            value={editEmail}
-                            onChange={(e) => setEditEmail(e.target.value)}
-                            style={{ width: "100%" }}
-                          />
-                        </label>
-                        <label>
-                          Display name
-                          <br />
-                          <input
-                            type="text"
-                            value={editDisplayName}
-                            onChange={(e) => setEditDisplayName(e.target.value)}
-                            style={{ width: "100%" }}
-                          />
-                        </label>
-                        <label>
-                          New password
-                          <br />
-                          <input
-                            type="password"
-                            value={editPassword}
-                            onChange={(e) => setEditPassword(e.target.value)}
-                            style={{ width: "100%" }}
-                            placeholder="Leave blank to keep current password"
-                          />
-                        </label>
-                      </div>
-                      <button className="primary" onClick={() => saveEdit(u)} disabled={savingEdit}>
-                        {savingEdit ? "Saving..." : "Save"}
-                      </button>{" "}
-                      <button onClick={cancelEdit} disabled={savingEdit}>
-                        Cancel
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })()}
           </tbody>
         </table>
       </div>
 
+      {editingId &&
+        (() => {
+          const u = users.find((x) => x.id === editingId);
+          if (!u) return null;
+          return (
+            <EditModal title={`Edit user: ${u.displayName ?? u.email}`} onClose={cancelEdit} width={720}>
+              <div className="grid cols-2" style={{ margin: "12px 0" }}>
+                <label>
+                  Email
+                  <br />
+                  <input type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} style={{ width: "100%" }} />
+                </label>
+                <label>
+                  Display name
+                  <br />
+                  <input type="text" value={editDisplayName} onChange={(e) => setEditDisplayName(e.target.value)} style={{ width: "100%" }} />
+                </label>
+                <label>
+                  New password
+                  <br />
+                  <input
+                    type="password"
+                    value={editPassword}
+                    onChange={(e) => setEditPassword(e.target.value)}
+                    style={{ width: "100%" }}
+                    placeholder="Leave blank to keep current password"
+                  />
+                </label>
+                <label>
+                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <input type="checkbox" checked={editFinalApprover} onChange={(e) => setEditFinalApprover(e.target.checked)} />
+                    Final approver
+                  </span>
+                  <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4, fontWeight: 400 }}>{FINAL_APPROVER_HINT}</div>
+                </label>
+              </div>
+              <button className="primary" onClick={() => saveEdit(u)} disabled={savingEdit}>
+                {savingEdit ? "Saving..." : "Save"}
+              </button>{" "}
+              <button onClick={cancelEdit} disabled={savingEdit}>
+                Cancel
+              </button>
+            </EditModal>
+          );
+        })()}
+
       {showAddUser && (
-      <div className="card">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <h3>Add user</h3>
-          <button onClick={() => setShowAddUser(false)}>Cancel</button>
-        </div>
-        <form onSubmit={submitCreate}>
+      <EditModal title="Add user" onClose={() => setShowAddUser(false)} width={720}>
+        <form onSubmit={submitCreate} style={{ marginTop: 12 }}>
           <div className="grid cols-2">
             <label>
               Email
@@ -338,9 +336,12 @@ export default function ManageUsersPage() {
           </div>
           <button className="primary" type="submit" disabled={creating} style={{ marginTop: 16 }}>
             {creating ? "Adding..." : "Add user"}
+          </button>{" "}
+          <button type="button" onClick={() => setShowAddUser(false)} disabled={creating}>
+            Cancel
           </button>
         </form>
-      </div>
+      </EditModal>
       )}
     </div>
   );

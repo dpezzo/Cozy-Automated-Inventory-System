@@ -5,7 +5,8 @@ import { ValidationError, ForbiddenError, NotFoundError } from "../errors";
 import { getRepository, type RunRecord, type ReviewRowView, type RowFilter, type ReconciliationRowRecord, type DecisionRecord } from "../db";
 import { runReconciliation } from "./runPipeline";
 import { vendorSlugFromRuleId } from "./batchService";
-import { isBrandAllowed, DS_INV_MGT_HIDDEN, type ParsedCalendarDate, type WarningCode } from "@cozywinters/shared";
+import { isBrandAllowed, DS_INV_MGT_HIDDEN, attachStandingApprovalTargets, type ParsedCalendarDate, type WarningCode } from "@cozywinters/shared";
+import { applyStandingApprovals, createStandingApprovalFromRow } from "./standingApprovalService";
 
 export interface CreateRunInput {
   vendorFileId: string;
@@ -94,7 +95,9 @@ export async function createRun(input: CreateRunInput): Promise<RunRecord> {
     });
 
     await repo.updateRunStatus(run.id, "calculating");
-    await repo.insertReconciliationRows(run.id, rows);
+    await repo.insertReconciliationRows(run.id, attachStandingApprovalTargets(rows, mivaRows, vendorAdapter.vendorKey));
+    // Warnings a final approver approved "for future runs" in an earlier run, unchanged since.
+    const autoApproved = await applyStandingApprovals(run.id);
 
     await repo.setRunRuleInfo(run.id, ruleId, ruleConfigHash);
     await repo.updateRunStatus(run.id, "ready");
@@ -103,7 +106,7 @@ export async function createRun(input: CreateRunInput): Promise<RunRecord> {
       action: "RUN_CREATED",
       entityType: "run",
       entityId: run.id,
-      details: { rowCount: rows.length, ruleId, ruleConfigHash },
+      details: { rowCount: rows.length, ruleId, ruleConfigHash, standingApprovalsApplied: autoApproved },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown failure during reconciliation.";
@@ -284,6 +287,7 @@ export async function listUntrackedBrandRows(runId: string, filter: RowFilter = 
       decidedAt: null,
       batchId: null,
       locked: false,
+      standingApprovalId: null,
     };
     if (!rowMatchesFilter(row, decision.status, filter)) continue;
     results.push({ row, decision });
@@ -349,6 +353,8 @@ export async function setRowDecision(
   rowId: string,
   decision: DecisionInput,
   userId: string,
+  /** "Remember for future runs": creates a standing approval (final approvers only, see standingApprovalService.ts). */
+  rememberForFutureRuns = false,
 ): Promise<void> {
   const repo = getRepository();
   const view = await repo.getRunRow(runId, rowId);
@@ -371,6 +377,13 @@ export async function setRowDecision(
   }
   if (view.row.reviewClass === "CLEAN" && decision === "APPROVED_WARNING_ACK") {
     throw new ForbiddenError("A clean row has no warnings to acknowledge; use APPROVED.");
+  }
+
+  if (rememberForFutureRuns) {
+    if (decision !== "APPROVED_WARNING_ACK") throw new ForbiddenError("Only an acknowledged warning can be approved for future runs.");
+    // Creates the approval and applies it to this row (and the rest of its group in this run).
+    await createStandingApprovalFromRow(runId, rowId, userId);
+    return;
   }
 
   await repo.setDecision(rowId, decision, view.row.warningCodes, userId);

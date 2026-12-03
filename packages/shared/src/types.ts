@@ -190,6 +190,22 @@ export interface ReconciliationRow {
   productPhase?: string | null;
   /** Set only on rows in a same-UPC, different-SKU group (VENDOR_SKU_REPLACED and its informational siblings). Absent everywhere else. */
   skuSiblings?: SkuSiblingInfo | null;
+  /** Set by the server after reconciliation (see standingApprovals.ts), never by reconcile(): what a standing approval of this row would cover, and the fingerprint a later run must match exactly for it to apply. Null/absent when the row can never carry one. */
+  standingApproval?: StandingApprovalTarget | null;
+}
+
+/** The warning families a final approver can approve "for future runs" (Cale, 2026-12-02). */
+export type StandingApprovalScope = "SHARED_MIVA_KEY" | "VENDOR_SKU_REPLACED";
+
+export interface StandingApprovalTarget {
+  vendorKey: string;
+  scope: StandingApprovalScope;
+  /** The normalized vendor identifier (UPC or SKU) the group hangs off. One standing approval per vendor + scope + groupKey. */
+  groupKey: string;
+  /** Everything that must stay identical: every product in the group with its Miva GTIN and MPN, plus (for a replaced SKU) the SKUs the vendor lists on the UPC. Quantities are deliberately excluded. */
+  fingerprint: string;
+  /** Plain-language list of what the approval covers, for display. */
+  summary: string;
 }
 
 /** One vendor's full rule configuration. See packages/shared/src/vendorRegistry.ts for the actual per-vendor instances. */

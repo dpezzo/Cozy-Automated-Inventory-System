@@ -7,6 +7,7 @@ export * from "./catalogView";
 export * from "./dateRules";
 export * from "./managedValues";
 export * from "./reconcile";
+export * from "./standingApprovals";
 export * from "./reports";
 export * from "./legacyCompare";
 export * from "./postImportVerify";

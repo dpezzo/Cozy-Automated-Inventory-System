@@ -17,6 +17,8 @@ export interface UserRecord {
   googleId: string | null;
   displayName: string | null;
   isActive: boolean;
+  /** "Final approver" (Cale, 2026-12-02): may create standing approvals, and later Product Builder final approval/activation. Independent of role. */
+  isFinalApprover: boolean;
 }
 
 export interface CreateUserInput {
@@ -34,6 +36,7 @@ export interface UpdateUserPatch {
   displayName?: string | null;
   googleId?: string | null;
   passwordHash?: string | null;
+  isFinalApprover?: boolean;
 }
 
 export type FileKind =
@@ -242,6 +245,33 @@ export interface DecisionRecord {
   decidedAt: string | null;
   batchId: string | null;
   locked: boolean;
+  /** Set when a standing approval decided this row automatically; null when a person did. */
+  standingApprovalId: string | null;
+}
+
+export interface StandingApprovalRecord {
+  id: string;
+  vendorKey: string;
+  scope: "SHARED_MIVA_KEY" | "VENDOR_SKU_REPLACED";
+  groupKey: string;
+  fingerprint: string;
+  summary: string;
+  sourceRunId: string | null;
+  createdBy: string;
+  createdByName: string | null;
+  createdAt: string;
+  revokedBy: string | null;
+  revokedAt: string | null;
+}
+
+export interface InsertStandingApprovalInput {
+  vendorKey: string;
+  scope: StandingApprovalRecord["scope"];
+  groupKey: string;
+  fingerprint: string;
+  summary: string;
+  sourceRunId: string;
+  createdBy: string;
 }
 
 export interface ReviewRowView {

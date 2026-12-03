@@ -42,6 +42,8 @@ import type {
   UpdateCatalogViewPatch,
   AutopilotMessageRecord,
   InsertAutopilotMessageInput,
+  StandingApprovalRecord,
+  InsertStandingApprovalInput,
 } from "./types";
 import { DEFAULT_DATA_SIZE_ALERT_THRESHOLDS } from "./types";
 import { defaultSqlitePath } from "../config/paths";
@@ -90,6 +92,24 @@ function mapUserRow(row: Record<string, unknown>): UserRecord {
     googleId: (row.google_id as string | null) ?? null,
     displayName: (row.display_name as string | null) ?? null,
     isActive: fromIntBool(row.is_active),
+    isFinalApprover: fromIntBool(row.is_final_approver ?? 0),
+  };
+}
+
+function mapStandingApprovalRow(row: Record<string, unknown>): StandingApprovalRecord {
+  return {
+    id: row.id as string,
+    vendorKey: row.vendor_key as string,
+    scope: row.scope as StandingApprovalRecord["scope"],
+    groupKey: row.group_key as string,
+    fingerprint: row.fingerprint as string,
+    summary: row.summary as string,
+    sourceRunId: (row.source_run_id as string | null) ?? null,
+    createdBy: row.created_by as string,
+    createdByName: (row.created_by_name as string | null) ?? null,
+    createdAt: row.created_at as string,
+    revokedBy: (row.revoked_by as string | null) ?? null,
+    revokedAt: (row.revoked_at as string | null) ?? null,
   };
 }
 
@@ -209,6 +229,10 @@ export class SqliteRepository implements Repository {
     if (patch.passwordHash !== undefined) {
       sets.push("password_hash = ?");
       params.push(patch.passwordHash ?? PASSWORD_HASH_SENTINEL);
+    }
+    if (patch.isFinalApprover !== undefined) {
+      sets.push("is_final_approver = ?");
+      params.push(toIntBool(patch.isFinalApprover));
     }
     if (sets.length > 0) {
       this.conn()
@@ -357,8 +381,8 @@ export class SqliteRepository implements Repository {
         `INSERT INTO reconciliation_rows
           (id, run_id, source_row_number, item_no, raw_upc, normalized_upc, description, product_code,
            match_outcome, review_class, warning_codes, blocker_codes, total_qty_raw,
-           expected_date, expected_date_sources, current_values, proposed_values, changed, is_eligible_for_approval, product_phase, sku_siblings)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+           expected_date, expected_date_sources, current_values, proposed_values, changed, is_eligible_for_approval, product_phase, sku_siblings, standing_approval)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       );
       const insertDecision = db.prepare(
         `INSERT INTO decisions (id, reconciliation_row_id, run_id, status, warnings_at_decision) VALUES (?, ?, ?, 'PENDING', '[]')`,
@@ -387,6 +411,7 @@ export class SqliteRepository implements Repository {
           toIntBool(r.isEligibleForApproval),
           r.productPhase ?? null,
           r.skuSiblings ? JSON.stringify(r.skuSiblings) : null,
+          r.standingApproval ? JSON.stringify(r.standingApproval) : null,
         );
         insertDecision.run(randomUUID(), id, runId);
       }
@@ -427,7 +452,7 @@ export class SqliteRepository implements Repository {
 
     const rows = this.conn()
       .prepare(
-        `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked
+        `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked, d.standing_approval_id
          FROM reconciliation_rows rr
          JOIN decisions d ON d.reconciliation_row_id = rr.id
          WHERE ${clauses.join(" AND ")}
@@ -441,7 +466,7 @@ export class SqliteRepository implements Repository {
   async getRunRow(runId: string, rowId: string): Promise<ReviewRowView | null> {
     const row = this.conn()
       .prepare(
-        `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked
+        `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked, d.standing_approval_id
          FROM reconciliation_rows rr
          JOIN decisions d ON d.reconciliation_row_id = rr.id
          WHERE rr.run_id = ? AND rr.id = ?`,
@@ -455,7 +480,7 @@ export class SqliteRepository implements Repository {
     const placeholders = ids.map(() => "?").join(",");
     const rows = this.conn()
       .prepare(
-        `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked
+        `SELECT rr.*, d.id AS decision_id, d.status AS decision_status, d.warnings_at_decision, d.decided_at, d.batch_id, d.locked, d.standing_approval_id
          FROM reconciliation_rows rr
          JOIN decisions d ON d.reconciliation_row_id = rr.id
          WHERE rr.run_id = ? AND rr.id IN (${placeholders})`,
@@ -469,14 +494,55 @@ export class SqliteRepository implements Repository {
     status: DecisionRecord["status"],
     warningsAtDecision: string[],
     decidedBy: string,
+    standingApprovalId: string | null = null,
   ): Promise<void> {
     this.conn()
       .prepare(
         `UPDATE decisions
-         SET status = ?, warnings_at_decision = ?, decided_by = ?, decided_at = ?
+         SET status = ?, warnings_at_decision = ?, decided_by = ?, decided_at = ?, standing_approval_id = ?
          WHERE reconciliation_row_id = ? AND locked = 0`,
       )
-      .run(status, JSON.stringify(warningsAtDecision), decidedBy, nowIso(), reconciliationRowId);
+      .run(status, JSON.stringify(warningsAtDecision), decidedBy, nowIso(), standingApprovalId, reconciliationRowId);
+  }
+
+  async listStandingApprovals(): Promise<StandingApprovalRecord[]> {
+    const rows = this.conn()
+      .prepare(
+        `SELECT sa.*, COALESCE(u.display_name, u.email) AS created_by_name
+         FROM standing_approvals sa LEFT JOIN users u ON u.id = sa.created_by
+         ORDER BY sa.created_at DESC`,
+      )
+      .all() as Record<string, unknown>[];
+    return rows.map(mapStandingApprovalRow);
+  }
+
+  async insertStandingApproval(input: InsertStandingApprovalInput): Promise<StandingApprovalRecord> {
+    const db = this.conn();
+    const id = randomUUID();
+    const now = nowIso();
+    db.exec("BEGIN");
+    try {
+      db.prepare(
+        `UPDATE standing_approvals SET revoked_at = ?, revoked_by = ?
+         WHERE vendor_key = ? AND scope = ? AND group_key = ? AND revoked_at IS NULL`,
+      ).run(now, input.createdBy, input.vendorKey, input.scope, input.groupKey);
+      db.prepare(
+        `INSERT INTO standing_approvals (id, vendor_key, scope, group_key, fingerprint, summary, source_run_id, created_by, created_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+      ).run(id, input.vendorKey, input.scope, input.groupKey, input.fingerprint, input.summary, input.sourceRunId, input.createdBy, now);
+      db.exec("COMMIT");
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+    return (await this.listStandingApprovals()).find((a) => a.id === id)!;
+  }
+
+  async revokeStandingApproval(id: string, revokedBy: string): Promise<StandingApprovalRecord | null> {
+    this.conn()
+      .prepare("UPDATE standing_approvals SET revoked_at = ?, revoked_by = ? WHERE id = ? AND revoked_at IS NULL")
+      .run(nowIso(), revokedBy, id);
+    return (await this.listStandingApprovals()).find((a) => a.id === id) ?? null;
   }
 
   async lockDecisionsForBatch(reconciliationRowIds: string[], batchId: string): Promise<void> {
@@ -1474,6 +1540,7 @@ function mapReviewRowView(row: Record<string, unknown>): ReviewRowView {
     isEligibleForApproval: fromIntBool(row.is_eligible_for_approval),
     productPhase: (row.product_phase as string | null) ?? null,
     skuSiblings: row.sku_siblings ? (JSON.parse(row.sku_siblings as string) as ReconciliationRow["skuSiblings"]) : null,
+    standingApproval: row.standing_approval ? (JSON.parse(row.standing_approval as string) as ReconciliationRow["standingApproval"]) : null,
   };
   const decision: DecisionRecord = {
     id: row.decision_id as string,
@@ -1484,6 +1551,7 @@ function mapReviewRowView(row: Record<string, unknown>): ReviewRowView {
     decidedAt: (row.decided_at as string) ?? null,
     batchId: (row.batch_id as string) ?? null,
     locked: fromIntBool(row.locked),
+    standingApprovalId: (row.standing_approval_id as string | null) ?? null,
   };
   return { row: reconRow, decision };
 }

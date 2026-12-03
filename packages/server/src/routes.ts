@@ -2,6 +2,7 @@ import { Router } from "express";
 import multer from "multer";
 import path from "node:path";
 import { OAuth2Client } from "google-auth-library";
+import { revokeStandingApproval } from "./domain/standingApprovalService";
 import {
   verifyCredentials,
   requireAuth,
@@ -142,13 +143,18 @@ router.post("/auth/logout", (req, res) => {
   req.session.destroy(() => res.json({ ok: true }));
 });
 
-router.get("/auth/me", (req, res) => {
-  if (!req.session.userId) {
-    res.status(401).json({ error: "AUTHENTICATION_REQUIRED" });
-    return;
-  }
-  res.json({ id: req.session.userId, email: req.session.email, role: req.session.role });
-});
+router.get(
+  "/auth/me",
+  asyncHandler(async (req, res) => {
+    if (!req.session.userId) {
+      res.status(401).json({ error: "AUTHENTICATION_REQUIRED" });
+      return;
+    }
+    // Read fresh so a Final approver change applies without signing out and back in.
+    const user = await getRepository().findUserById(req.session.userId);
+    res.json({ id: req.session.userId, email: req.session.email, role: req.session.role, isFinalApprover: user?.isFinalApprover ?? false });
+  }),
+);
 
 router.get("/auth/config", (_req, res) => {
   res.json({ googleClientId: process.env.GOOGLE_CLIENT_ID || null });
@@ -579,9 +585,30 @@ router.post(
 router.post(
   "/runs/:id/decisions/:rowId",
   asyncHandler(async (req, res) => {
-    const { decision } = req.body as { decision: "APPROVED" | "APPROVED_WARNING_ACK" | "REJECTED" | "PENDING" };
-    await setRowDecision(req.params.id!, req.params.rowId!, decision, req.session.userId!);
+    const { decision, rememberForFutureRuns } = req.body as {
+      decision: "APPROVED" | "APPROVED_WARNING_ACK" | "REJECTED" | "PENDING";
+      rememberForFutureRuns?: boolean;
+    };
+    await setRowDecision(req.params.id!, req.params.rowId!, decision, req.session.userId!, rememberForFutureRuns === true);
     res.json({ ok: true });
+  }),
+);
+
+// ---------- Standing approvals (warnings approved "for future runs") ----------
+
+// Every signed-in user can see them (Run Review labels auto-approved rows); only admins revoke.
+router.get(
+  "/standing-approvals",
+  asyncHandler(async (_req, res) => {
+    res.json(await getRepository().listStandingApprovals());
+  }),
+);
+
+router.delete(
+  "/standing-approvals/:id",
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    res.json(await revokeStandingApproval(req.params.id!, req.session.userId!));
   }),
 );
 
@@ -904,14 +931,15 @@ router.patch(
   "/users/:id",
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const { email, role, isActive, displayName, password } = req.body as {
+    const { email, role, isActive, displayName, password, isFinalApprover } = req.body as {
       email?: string;
       role?: "admin" | "member";
       isActive?: boolean;
       displayName?: string | null;
       password?: string;
+      isFinalApprover?: boolean;
     };
-    const user = await updateUser(req.params.id!, { email, role, isActive, displayName, password }, req.session.userId!);
+    const user = await updateUser(req.params.id!, { email, role, isActive, displayName, password, isFinalApprover }, req.session.userId!);
     res.json(user);
   }),
 );

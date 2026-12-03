@@ -51,6 +51,8 @@ export interface UpdateUserRequest {
   isActive?: boolean;
   displayName?: string | null;
   password?: string;
+  /** Any admin may set it (audit-logged); see standingApprovalService.ts. */
+  isFinalApprover?: boolean;
 }
 
 /** Prevents an admin from demoting or deactivating their own account, which would lock everyone out with no admin left to fix it. */
@@ -100,6 +102,7 @@ export async function updateUser(targetId: string, patch: UpdateUserRequest, act
     isActive: patch.isActive,
     displayName: patch.displayName,
     passwordHash,
+    isFinalApprover: patch.isFinalApprover,
   });
   await repo.insertAuditLog({
     actorId,
@@ -107,7 +110,7 @@ export async function updateUser(targetId: string, patch: UpdateUserRequest, act
     entityType: "user",
     entityId: user.id,
     // Never log the raw password -- only whether it changed.
-    details: { email: patch.email, role: patch.role, isActive: patch.isActive, displayName: patch.displayName, passwordChanged: patch.password !== undefined },
+    details: { email: patch.email, role: patch.role, isActive: patch.isActive, displayName: patch.displayName, isFinalApprover: patch.isFinalApprover, passwordChanged: patch.password !== undefined },
   });
   return user;
 }

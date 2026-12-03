@@ -21,6 +21,7 @@ vi.mock("../db", () => ({
     insertAuditLog,
     findVendorConfigByKey,
     findRunById,
+    listStandingApprovals: async () => [],
   }),
 }));
 

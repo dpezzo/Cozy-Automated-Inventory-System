@@ -2,6 +2,24 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-02 - Standing approvals ("Remember for future runs"), Final approver flag, edit dialogs
+
+### Why
+Cale (2026-12-02, by phone via Darren): for SHARED_MIVA_KEY and VENDOR_SKU_REPLACED, plain "Acknowledge & approve" stays per run, but ticking "Remember for future runs" keeps the warning approved until something changes it. Only a final approver (Cale) may do that. Step toward autopilot, where clean rows will be batched automatically and only new or changed warnings reach Cale. Darren chose a per-user flag over a new role tier. Darren also asked for every add/edit form to open in a dialog like Edit vendor.
+
+### Added
+- `shared/standingApprovals.ts`: `attachStandingApprovalTargets` (run server-side after reconcile, reconcile itself untouched) gives every MATCHED row whose warnings all belong to one family a target: vendor, scope, group key and a fingerprint. SHARED_MIVA_KEY: every product the identifier matched, each with its Miva GTIN and MPN. VENDOR_SKU_REPLACED (incl. _MPN_UNMATCHED): the product's GTIN/MPN, the matched SKU and every SKU on the UPC. Quantities excluded. A row with any other warning gets no target. `isStandingApprovalEligible`.
+- Migration 0021: `users.is_final_approver`, table `standing_approvals` (one active per vendor + scope + group key; a new one revokes the old), `reconciliation_rows.standing_approval`, `decisions.standing_approval_id`.
+- `server/domain/standingApprovalService.ts`: `applyStandingApprovals(runId)` runs in `createRun` (so autopilot runs get it too) and auto-approves PENDING eligible WARNING rows whose fingerprint matches exactly, as APPROVED_WARNING_ACK by the approval's creator, one `STANDING_APPROVAL_APPLIED` audit entry per row. `createStandingApprovalFromRow` (final approvers only, re-checked from the DB) also applies to the rest of the group in the same run. Revoke: `STANDING_APPROVAL_REVOKED`.
+- API: `rememberForFutureRuns` on `POST /runs/:id/decisions/:rowId`; `GET /standing-approvals` (any signed-in user); `DELETE /standing-approvals/:id` (admin); `isFinalApprover` on `/auth/me` (read fresh) and `PATCH /users/:id` (audit-logged).
+- Web: Run Review "Remember for future runs" checkbox under Acknowledge & approve (final approvers, eligible rows only) and an "Auto-approved (standing approval by ..., date)" line under the decision. A person changing an auto-approved row clears the link. Manage Vendors: Standing approvals list with Revoke and Show revoked. Manage Users: Final approver column and checkbox.
+- Shared `components/EditModal.tsx`; Edit user, Add user and Add vendor now open in it (Edit vendor already did).
+- Tests: `shared/standingApprovals.test.ts`, `server/domain/standingApprovals.integration.test.ts` (real SQLite, across runs: final-approver gate, group auto-approval, MPN change breaks it, reject clears link, revoke stops it).
+
+### Notes
+- No one has the Final approver flag after deploy; tick it for Cale in Manage Users.
+- Approves the warning, not the values: quantities and statuses are recalculated every run.
+
 ## 2026-12-02 - Run Review: explain shared-key rows that need no approval
 
 ### Why

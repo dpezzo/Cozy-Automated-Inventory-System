@@ -6,11 +6,13 @@ import {
   type RunRecord,
   type RunSummary,
   type ReviewRowView,
+  type StandingApproval,
   type ManagedValuesView,
   type BatchRecord,
   type VendorSummary,
 } from "../api";
 import { InstructionsCard } from "../components/InstructionsCard";
+import { useAuth } from "../AuthContext";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { InfoBanner } from "../components/InfoBanner";
 import { importStatusPillClass, runStatusPillClass, IMPORT_STATUS_TOOLTIPS, RUN_STATUS_TOOLTIPS, formatEastern } from "../lib/format";
@@ -89,6 +91,17 @@ const MATCH_OUTCOME_LABELS: Record<string, string> = {
 function skuSiblingsText(info: NonNullable<ReviewRowView["row"]["skuSiblings"]>): string {
   const others = info.siblings.map((s) => `${s.sku} (qty ${s.totalQtyRaw ?? "?"})`).join(", ");
   return `This SKU: ${info.rowSku ?? "-"} · Miva MPN: ${info.mivaMpn ?? "(blank)"} · Same UPC also on: ${others}`;
+}
+
+const REMEMBER_TOOLTIP =
+  "Tick, then click Acknowledge & approve: this warning is approved now and in every future run, for as long as the products, their SKUs/UPCs and the warnings stay exactly the same. If anything about them changes, the row comes back for review. It approves the warning, not the values: quantities and statuses are still recalculated every run. Revoke it any time in Manage Vendors > Standing approvals.";
+const STANDING_APPROVAL_TOOLTIP =
+  "Approved automatically: a final approver approved this same warning for future runs, and nothing about these products has changed since. Reset to pending or reject it like any other row; revoke the standing approval in Manage Vendors.";
+
+function standingApprovalLabel(a: StandingApproval | undefined): string {
+  if (!a) return "Auto-approved (standing approval)";
+  const date = new Date(a.createdAt).toLocaleDateString("en-US", { month: "numeric", day: "numeric", year: "2-digit" });
+  return `Auto-approved (standing approval by ${a.createdByName ?? "final approver"}, ${date})${a.revokedAt ? ", since revoked" : ""}`;
 }
 
 const SKU_SIBLINGS_TOOLTIP =
@@ -206,6 +219,10 @@ export default function RunReviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { user: currentUser } = useAuth();
+  // Rows whose "Remember for future runs" box is ticked (final approvers only).
+  const [rememberIds, setRememberIds] = useState<Set<string>>(new Set());
+  const [standingApprovals, setStandingApprovals] = useState<Map<string, StandingApproval>>(new Map());
   const [vendorReportMenuOpen, setVendorReportMenuOpen] = useState(false);
   const [vendorReportCategories, setVendorReportCategories] = useState<string[]>(VENDOR_EXCEPTION_DEFAULT_CATEGORIES);
   const [vendorReportAll, setVendorReportAll] = useState(false);
@@ -514,9 +531,26 @@ export default function RunReviewPage() {
     });
   }
 
-  async function singleDecision(rowId: string, decision: string) {
+  const loadStandingApprovals = useCallback(async () => {
+    const list = await api.listStandingApprovals();
+    setStandingApprovals(new Map(list.map((a) => [a.id, a])));
+  }, []);
+
+  useEffect(() => {
+    loadStandingApprovals().catch(() => undefined);
+  }, [loadStandingApprovals]);
+
+  async function singleDecision(rowId: string, decision: string, remember = false) {
     await withBusy(async () => {
-      await api.setDecision(runId!, rowId, decision);
+      await api.setDecision(runId!, rowId, decision, remember);
+      if (remember) {
+        setRememberIds((prev) => {
+          const next = new Set(prev);
+          next.delete(rowId);
+          return next;
+        });
+        await loadStandingApprovals();
+      }
       await Promise.all([loadRun(), loadRows()]);
     });
   }
@@ -1036,6 +1070,11 @@ export default function RunReviewPage() {
                     {decision.locked && (
                       <span title="Locked because this row is already part of a generated batch and can no longer be changed."> (frozen)</span>
                     )}
+                    {decision.standingApprovalId && (
+                      <div style={{ color: "var(--muted)", fontSize: 12, marginTop: 4 }} title={STANDING_APPROVAL_TOOLTIP}>
+                        {standingApprovalLabel(standingApprovals.get(decision.standingApprovalId))}
+                      </div>
+                    )}
                   </td>
                   <td>
                     {!decision.locked && row.reviewClass === "CLEAN" && (
@@ -1044,9 +1083,31 @@ export default function RunReviewPage() {
                       </button>
                     )}
                     {!decision.locked && row.reviewClass === "WARNING" && (
-                      <button className="success-soft" onClick={() => singleDecision(row.id, "APPROVED_WARNING_ACK")} disabled={busy}>
+                      <button
+                        className="success-soft"
+                        onClick={() => singleDecision(row.id, "APPROVED_WARNING_ACK", rememberIds.has(row.id))}
+                        disabled={busy}
+                      >
                         Acknowledge &amp; approve
                       </button>
+                    )}
+                    {!decision.locked && row.reviewClass === "WARNING" && row.isEligibleForApproval && row.standingApproval && currentUser?.isFinalApprover && (
+                      <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, marginTop: 4 }} title={REMEMBER_TOOLTIP}>
+                        <input
+                          type="checkbox"
+                          checked={rememberIds.has(row.id)}
+                          disabled={busy}
+                          onChange={(e) =>
+                            setRememberIds((prev) => {
+                              const next = new Set(prev);
+                              if (e.target.checked) next.add(row.id);
+                              else next.delete(row.id);
+                              return next;
+                            })
+                          }
+                        />
+                        Remember for future runs
+                      </label>
                     )}
                     {!decision.locked && decision.status !== "PENDING" && (
                       <>
