@@ -156,8 +156,11 @@ a { color: var(--blue); }
   box-shadow: var(--shadow-sm);
 }
 
-/* A card's title sits right at the card's top padding instead of adding the browser's default ~18px heading margin. */
-.card > h3:first-child { margin-top: 0; margin-bottom: 10px; }
+/* A card's content sits right at the card's padding: the first and last items (title, paragraph, notice) don't add the
+   browser's default heading/paragraph margins on top of it. */
+.card > :first-child { margin-top: 0; }
+.card > :last-child { margin-bottom: 0; }
+.card > h3:first-child { margin-bottom: 10px; }
 
 .settings-tile {
   display: block;
