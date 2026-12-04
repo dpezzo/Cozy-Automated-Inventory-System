@@ -842,24 +842,22 @@ export default function ManageVendorsPage() {
 
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div className="page-header">
         <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Truck size={24} strokeWidth={2.25} /> Manage Vendors
         </h2>
-        <button className="primary" onClick={() => setShowAddVendor(true)}>
+        <InstructionsCard
+          pageKey="manage-vendors"
+          description="Configure vendor file shapes, column mappings, and matching rules."
+          steps={[
+            "Click + Add vendor to configure a new vendor file source.",
+            "Edit or deactivate an existing vendor from the table below.",
+          ]}
+        />
+        <Link to="/settings" className="page-header-link">← Back to settings</Link>
+        <button className="primary page-header-action" onClick={() => setShowAddVendor(true)}>
           <Plus size={16} /> Add vendor
         </button>
-      </div>
-      <InstructionsCard
-        pageKey="manage-vendors"
-        description="Configure vendor file shapes, column mappings, and matching rules."
-        steps={[
-          "Click + Add vendor to configure a new vendor file source.",
-          "Edit or deactivate an existing vendor from the table below.",
-        ]}
-      />
-      <div className="card">
-        <Link to="/settings">Back to settings</Link>
       </div>
       {error && <ErrorBanner message={error} />}
 

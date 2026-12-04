@@ -317,7 +317,7 @@ export default function CatalogPage() {
       const el = scrollRef.current;
       if (!el) return;
       const top = el.getBoundingClientRect().top;
-      setContainerHeight(Math.max(240, window.innerHeight - top - 64));
+      setContainerHeight(Math.max(240, window.innerHeight - top - 54));
     }
     recomputeHeight();
     window.addEventListener("resize", recomputeHeight);
@@ -801,18 +801,20 @@ export default function CatalogPage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Layers size={24} strokeWidth={2.25} /> Miva Catalog
-      </h2>
-      <InstructionsCard
-        pageKey="catalog"
-        description="A read-only browser for a Miva catalog snapshot -- the same kind of file used as the 'Miva Catalog Data' input on Home, but here purely for inspecting what's currently in Miva. Each snapshot is a point-in-time export; pull a fresh one below instead of trusting an old one if you need the current state."
-        steps={[
-          "Pick a snapshot from the dropdown, or click Pull latest catalog to fetch the current one from Miva.",
-          "Search by product code, name, GTIN, or MPN, or use the funnel on any column header to filter its values.",
-          "Click a column header to sort, drag its right edge to resize, drag its label to reorder it, and use Columns to show/hide columns or reset their order.",
-        ]}
-      />
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Layers size={24} strokeWidth={2.25} /> Miva Catalog
+        </h2>
+        <InstructionsCard
+          pageKey="catalog"
+          description="A read-only browser for a Miva catalog snapshot -- the same kind of file used as the 'Miva Catalog Data' input on Home, but here purely for inspecting what's currently in Miva. Each snapshot is a point-in-time export; pull a fresh one below instead of trusting an old one if you need the current state."
+          steps={[
+            "Pick a snapshot from the dropdown, or click Pull latest catalog to fetch the current one from Miva.",
+            "Search by product code, name, GTIN, or MPN, or use the funnel on any column header to filter its values.",
+            "Click a column header to sort, drag its right edge to resize, drag its label to reorder it, and use Columns to show/hide columns or reset their order.",
+          ]}
+        />
+      </div>
       {error && <ErrorBanner message={error} />}
       {pullMessage && <p style={{ fontSize: 13, color: "var(--muted)" }}>{pullMessage}</p>}
 

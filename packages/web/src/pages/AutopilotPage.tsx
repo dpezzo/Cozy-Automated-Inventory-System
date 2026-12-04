@@ -81,15 +81,15 @@ export default function AutopilotPage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Inbox size={24} strokeWidth={2.25} /> Autopilot
-      </h2>
-      <InstructionsCard
-        pageKey="autopilot"
-        description="Approved people can email a vendor file to the inventory mailbox. In review-only mode the hub reads it, compares it to Miva, and emails the admins what it would have done. It never sends anything to Miva."
-      />
-      <div className="card">
-        <Link to="/settings">Back to settings</Link>
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Inbox size={24} strokeWidth={2.25} /> Autopilot
+        </h2>
+        <InstructionsCard
+          pageKey="autopilot"
+          description="Approved people can email a vendor file to the inventory mailbox. In review-only mode the hub reads it, compares it to Miva, and emails the admins what it would have done. It never sends anything to Miva."
+        />
+        <Link to="/settings" className="page-header-link">← Back to settings</Link>
       </div>
       {error && <ErrorBanner message={error} />}
       {!isAdmin && <p style={{ fontSize: 13, color: "var(--muted)" }}>Only an admin can change these settings.</p>}

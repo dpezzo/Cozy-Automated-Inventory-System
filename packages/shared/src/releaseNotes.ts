@@ -16,6 +16,7 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
     items: [
       "Run Review: rows already approved by a \"Remember for future runs\" standing approval are now hidden, since they need no action. They still go into the batch. Tick \"Show auto-approved\" to see them.",
       "Run Review takes less room above the table: run details, batches and links share one header line, and \"Hide summary\" shrinks the summary to a single line of counts (your choice is remembered on that computer).",
+      "Every page is tighter: the title, Instructions button and back link now share one line, the separate \"Back to settings\" boxes are gone, and spacing between sections is smaller, so more of each table fits on screen. Batch pages show their status, vendor, run and date in the header line too.",
     ],
   },
   {

@@ -222,20 +222,20 @@ export default function ClearDataPage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Trash2 size={24} strokeWidth={2.25} /> Clear Data
-      </h2>
-      <InstructionsCard
-        pageKey="clear-data"
-        description="Permanently deletes data you choose below -- run history, Miva catalog snapshots, and/or the activity log -- along with any files that become orphaned as a result. Users and vendor configuration are never touched. This cannot be undone."
-        steps={[
-          "Pick categories individually under Choose what to clear (the default), or switch to Clear all (run history + catalog, never the activity log).",
-          "Review the preview of exactly what will be deleted.",
-          "Type DELETE to confirm -- this cannot be undone.",
-        ]}
-      />
-      <div className="card">
-        <Link to="/settings">Back to settings</Link>
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Trash2 size={24} strokeWidth={2.25} /> Clear Data
+        </h2>
+        <InstructionsCard
+          pageKey="clear-data"
+          description="Permanently deletes data you choose below -- run history, Miva catalog snapshots, and/or the activity log -- along with any files that become orphaned as a result. Users and vendor configuration are never touched. This cannot be undone."
+          steps={[
+            "Pick categories individually under Choose what to clear (the default), or switch to Clear all (run history + catalog, never the activity log).",
+            "Review the preview of exactly what will be deleted.",
+            "Type DELETE to confirm -- this cannot be undone.",
+          ]}
+        />
+        <Link to="/settings" className="page-header-link">← Back to settings</Link>
       </div>
 
       <div className="card">

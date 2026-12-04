@@ -132,36 +132,33 @@ export default function BatchDetailPage() {
 
   return (
     <div>
-      <h2>Batch {batch.id.slice(0, 8)}</h2>
-      <InstructionsCard
-        pageKey="batch-detail"
-        description="Review a generated batch, apply it, and verify the import landed correctly."
-        steps={[
-          "Push the update/rollback to Miva via API -- the default method, and it verifies itself as part of the push.",
-          "If you instead downloaded the CSVs and imported manually, record what happened and upload a post-import snapshot to verify the changes landed.",
-        ]}
-      />
-      {error && <ErrorBanner message={error} />}
-
-      <div className="card">
-        <div className="grid cols-4">
-          <div>
-            <strong>Vendor:</strong> {vendorLabel ?? "..."}
-          </div>
-          <div>
-            <strong>Run:</strong> <Link to={`/runs/${batch.runId}`}>{batch.runId.slice(0, 8)}</Link>
-          </div>
-          <div>
-            <strong>Import status:</strong>{" "}
-            <span className={`pill ${importStatusPillClass(batch.importStatus)}`} title={IMPORT_STATUS_TOOLTIPS[batch.importStatus]}>
-              {batch.importStatus}
-            </span>
-          </div>
-          <div>
-            <strong>Created:</strong> {formatEastern(batch.createdAt)}
-          </div>
+      <div className="page-header">
+        <h2>Batch {batch.id.slice(0, 8)}</h2>
+        <InstructionsCard
+          pageKey="batch-detail"
+          description="Review a generated batch, apply it, and verify the import landed correctly."
+          steps={[
+            "Push the update/rollback to Miva via API -- the default method, and it verifies itself as part of the push.",
+            "If you instead downloaded the CSVs and imported manually, record what happened and upload a post-import snapshot to verify the changes landed.",
+          ]}
+        />
+        <div className="run-meta">
+          <span className={`pill ${importStatusPillClass(batch.importStatus)}`} title={IMPORT_STATUS_TOOLTIPS[batch.importStatus]}>
+            {batch.importStatus}
+          </span>
+          <strong>{vendorLabel ?? "..."}</strong>
+          <span>
+            Run <Link to={`/runs/${batch.runId}`}>{batch.runId.slice(0, 8)}</Link>
+          </span>
+          <span>Created {formatEastern(batch.createdAt)}</span>
         </div>
+        <span className="page-header-link">
+          <Link to="/runs">← Back to run history</Link>
+          {" · "}
+          <Link to={`/runs/${batch.runId}`}>Back to run</Link>
+        </span>
       </div>
+      {error && <ErrorBanner message={error} />}
 
       <div className="card">
         {mivaApi.configured && (

@@ -47,8 +47,8 @@ export default function ActivityLogPage() {
     function recompute() {
       if (!el) return;
       const top = el.getBoundingClientRect().top;
-      // 64px = the enclosing .card's own bottom padding + margin (20 + 20) plus .main's bottom padding (24).
-      setTableHeight(Math.max(200, window.innerHeight - top - 64));
+      // 54px = the enclosing .card's own bottom padding + margin (16 + 14) plus .main's bottom padding (24).
+      setTableHeight(Math.max(200, window.innerHeight - top - 54));
     }
     recompute();
     const observer = new ResizeObserver(recompute);
@@ -62,15 +62,15 @@ export default function ActivityLogPage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Activity size={24} strokeWidth={2.25} /> Activity Log
-      </h2>
-      <InstructionsCard
-        pageKey="activity-log"
-        description="Every significant action recorded across the app -- runs, batches, vendor/user changes, and more."
-      />
-      <div className="card">
-        <Link to="/settings">Back to settings</Link>
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Activity size={24} strokeWidth={2.25} /> Activity Log
+        </h2>
+        <InstructionsCard
+          pageKey="activity-log"
+          description="Every significant action recorded across the app -- runs, batches, vendor/user changes, and more."
+        />
+        <Link to="/settings" className="page-header-link">← Back to settings</Link>
       </div>
       <div className="card">
         <div className="filters">

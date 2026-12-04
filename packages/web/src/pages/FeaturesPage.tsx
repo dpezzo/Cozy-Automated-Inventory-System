@@ -51,15 +51,15 @@ export default function FeaturesPage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <ToggleRight size={24} strokeWidth={2.25} /> Features
-      </h2>
-      <InstructionsCard
-        pageKey="features"
-        description="Turn optional features on or off for everyone. New features start off until an admin enables them; a change applies the next time someone loads or refreshes the page."
-      />
-      <div className="card">
-        <Link to="/settings">Back to settings</Link>
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <ToggleRight size={24} strokeWidth={2.25} /> Features
+        </h2>
+        <InstructionsCard
+          pageKey="features"
+          description="Turn optional features on or off for everyone. New features start off until an admin enables them; a change applies the next time someone loads or refreshes the page."
+        />
+        <Link to="/settings" className="page-header-link">← Back to settings</Link>
       </div>
       <div className="card">
         {error && <ErrorBanner message={error} />}

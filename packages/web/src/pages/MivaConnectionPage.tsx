@@ -266,15 +266,15 @@ export default function MivaConnectionPage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Plug size={24} strokeWidth={2.25} /> Miva Connection
-      </h2>
-      <InstructionsCard
-        pageKey="miva-connection"
-        description="Switch which Miva store (Development or Live) the app talks to, and reset the dev store's products back to a known baseline for testing."
-      />
-      <div className="card">
-        <Link to="/settings">Back to settings</Link>
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Plug size={24} strokeWidth={2.25} /> Miva Connection
+        </h2>
+        <InstructionsCard
+          pageKey="miva-connection"
+          description="Switch which Miva store (Development or Live) the app talks to, and reset the dev store's products back to a known baseline for testing."
+        />
+        <Link to="/settings" className="page-header-link">← Back to settings</Link>
       </div>
       <SiteSwitcher status={status} onChanged={setStatus} />
     </div>

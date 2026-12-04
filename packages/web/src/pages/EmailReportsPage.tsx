@@ -51,15 +51,15 @@ export default function EmailReportsPage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Mail size={24} strokeWidth={2.25} /> Email Reports
-      </h2>
-      <InstructionsCard
-        pageKey="email-reports"
-        description="Choose who receives the HTML summary email sent whenever a batch is pushed to or rolled back on the Miva site -- on either Development or Live -- and turn the report on or off."
-      />
-      <div className="card">
-        <Link to="/settings">Back to settings</Link>
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Mail size={24} strokeWidth={2.25} /> Email Reports
+        </h2>
+        <InstructionsCard
+          pageKey="email-reports"
+          description="Choose who receives the HTML summary email sent whenever a batch is pushed to or rolled back on the Miva site -- on either Development or Live -- and turn the report on or off."
+        />
+        <Link to="/settings" className="page-header-link">← Back to settings</Link>
       </div>
       <div className="card">
         <h3>Batch push/rollback reports</h3>

@@ -120,7 +120,7 @@ a { color: var(--blue); }
 
 .main {
   flex: 1;
-  padding: 24px 32px;
+  padding: 18px 28px 24px;
   min-width: 0;
 }
 
@@ -151,8 +151,8 @@ a { color: var(--blue); }
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 20px;
-  margin-bottom: 20px;
+  padding: 16px;
+  margin-bottom: 14px;
   box-shadow: var(--shadow-sm);
 }
 
@@ -182,7 +182,7 @@ a { color: var(--blue); }
 
 .grid {
   display: grid;
-  gap: 16px;
+  gap: 12px;
 }
 .grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
@@ -203,10 +203,10 @@ a { color: var(--blue); }
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
-  padding: 14px 16px;
+  padding: 10px 14px;
   box-shadow: var(--shadow-sm);
 }
-.stat .value { font-size: 26px; font-weight: 700; }
+.stat .value { font-size: 22px; font-weight: 700; }
 .stat .label { color: var(--muted); font-size: 13px; }
 
 table {
@@ -596,17 +596,22 @@ button.size-alert-collapsed svg:last-child { margin-left: auto; }
   min-height: 100vh;
 }
 
-/* Run Review: compact header and one-line summary so more rows fit on screen. */
-.run-header {
+/* Page header: title, Instructions, page details and links on one row so tables get the vertical space. */
+.page-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;
-  margin-bottom: 12px;
+  margin-bottom: 14px;
+  flex: none;
 }
-.run-header > .intro-card { margin: 0; }
+.page-header h2 { margin: 0; font-size: 22px; }
+.page-header > .intro-card { margin: 0; }
 /* Expanded instructions drop onto their own full-width line at the end of the header. */
-.run-header > .intro-card:not(.intro-collapsed) { flex-basis: 100%; order: 99; }
+.page-header > .intro-card:not(.intro-collapsed) { flex-basis: 100%; order: 99; }
+.page-header-link { margin-left: auto; font-size: 13px; white-space: nowrap; }
+.page-header-link + .page-header-action { margin-left: 0; }
+.page-header-action { margin-left: auto; }
 .run-meta {
   display: flex;
   flex-wrap: wrap;
@@ -616,7 +621,6 @@ button.size-alert-collapsed svg:last-child { margin-left: auto; }
   color: var(--muted);
 }
 .run-meta strong { color: var(--text); }
-.run-links { margin-left: auto; font-size: 13px; white-space: nowrap; }
 .run-summary-compact {
   display: flex;
   flex-wrap: wrap;

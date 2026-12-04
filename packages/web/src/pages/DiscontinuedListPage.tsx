@@ -226,7 +226,7 @@ export default function DiscontinuedListPage() {
     if (!el) return;
     function recompute() {
       if (!el) return;
-      setTableHeight(Math.max(200, window.innerHeight - el.getBoundingClientRect().top - 64));
+      setTableHeight(Math.max(200, window.innerHeight - el.getBoundingClientRect().top - 54));
     }
     recompute();
     const observer = new ResizeObserver(recompute);
@@ -245,22 +245,22 @@ export default function DiscontinuedListPage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <PackageX size={24} strokeWidth={2.25} /> Discontinued List
-      </h2>
-      <InstructionsCard
-        pageKey="discontinued-list"
-        description="Every product a vendor has told us is discontinued, for each vendor with a Discontinued threshold. It comes either from a separate discontinued-items file (Olliix's emailed notification, which only covers the past 7 days, so this list is the full record) or from the vendor's own inventory file (Gobi's Product Phase, or a status column set in Manage Vendors). A discontinued product becomes No Longer Available when the vendor has fewer than its Discontinued threshold."
-        steps={[
-          "Pick the vendor at the top.",
-          "The Miva column shows what the store has today (from the latest catalog snapshot); the Latest run column shows the vendor's quantity and what the hub proposed in its most recent run.",
-          "If a discontinued product is coming back (the vendor restocked it, or you reactivated it in Miva), click Bring back so runs stop proposing No Longer Available for it. To do several at once, tick their boxes (or the box at the top to select everything shown) and use Bring back selected or Undo selected.",
-          "Bringing an item back changes nothing in Miva by itself. Undo puts it straight back.",
-          "Olliix list items return to the list on their own if Olliix discontinues them again with a newer date. Items flagged by a vendor's own file stay brought back until you click Undo.",
-        ]}
-      />
-      <div className="card">
-        <Link to="/settings">Back to settings</Link>
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <PackageX size={24} strokeWidth={2.25} /> Discontinued List
+        </h2>
+        <InstructionsCard
+          pageKey="discontinued-list"
+          description="Every product a vendor has told us is discontinued, for each vendor with a Discontinued threshold. It comes either from a separate discontinued-items file (Olliix's emailed notification, which only covers the past 7 days, so this list is the full record) or from the vendor's own inventory file (Gobi's Product Phase, or a status column set in Manage Vendors). A discontinued product becomes No Longer Available when the vendor has fewer than its Discontinued threshold."
+          steps={[
+            "Pick the vendor at the top.",
+            "The Miva column shows what the store has today (from the latest catalog snapshot); the Latest run column shows the vendor's quantity and what the hub proposed in its most recent run.",
+            "If a discontinued product is coming back (the vendor restocked it, or you reactivated it in Miva), click Bring back so runs stop proposing No Longer Available for it. To do several at once, tick their boxes (or the box at the top to select everything shown) and use Bring back selected or Undo selected.",
+            "Bringing an item back changes nothing in Miva by itself. Undo puts it straight back.",
+            "Olliix list items return to the list on their own if Olliix discontinues them again with a newer date. Items flagged by a vendor's own file stay brought back until you click Undo.",
+          ]}
+        />
+        <Link to="/settings" className="page-header-link">← Back to settings</Link>
       </div>
       {error && <ErrorBanner message={error} />}
       <div className="card">

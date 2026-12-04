@@ -270,8 +270,8 @@ export default function RunReviewPage() {
     function recompute() {
       if (!el) return;
       const top = el.getBoundingClientRect().top;
-      // 64px = the enclosing .card's own bottom padding + margin (20 + 20) plus .main's bottom padding (24).
-      setTableHeight(Math.max(200, window.innerHeight - top - 64));
+      // 54px = the enclosing .card's own bottom padding + margin (16 + 14) plus .main's bottom padding (24).
+      setTableHeight(Math.max(200, window.innerHeight - top - 54));
     }
     recompute();
     const observer = new ResizeObserver(recompute);
@@ -610,8 +610,8 @@ export default function RunReviewPage() {
   return (
     <div>
       {/* One compact header row (run id, instructions, run details, batches, links) so the rows table gets the vertical space. */}
-      <div className="run-header">
-        <h2 style={{ margin: 0, fontSize: 20 }}>Run {run.id.slice(0, 8)}</h2>
+      <div className="page-header">
+        <h2>Run {run.id.slice(0, 8)}</h2>
         <InstructionsCard
         pageKey="run-review"
         description="Review this run's reconciliation results row by row."
@@ -656,7 +656,7 @@ export default function RunReviewPage() {
             </span>
           )}
         </div>
-        <div className="run-links">
+        <div className="page-header-link">
           <Link to="/runs">← Back to run history</Link>
           {" · "}
           <Link

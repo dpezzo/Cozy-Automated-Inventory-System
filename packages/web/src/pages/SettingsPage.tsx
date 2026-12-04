@@ -53,10 +53,12 @@ export default function SettingsPage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Settings size={24} strokeWidth={2.25} /> Settings
-      </h2>
-      <InstructionsCard pageKey="settings" description="Admin-only tools for managing users, vendors, and stored data." />
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Settings size={24} strokeWidth={2.25} /> Settings
+        </h2>
+        <InstructionsCard pageKey="settings" description="Admin-only tools for managing users, vendors, and stored data." />
+      </div>
       <div className="grid cols-3">
         <Link to="/settings/users" className="card settings-tile">
           <div className="settings-tile-icon">

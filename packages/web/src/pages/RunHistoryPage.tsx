@@ -86,18 +86,20 @@ export default function RunHistoryPage() {
 
   return (
     <div ref={rootRef} style={{ display: "flex", flexDirection: "column", height: pageHeight }}>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <History size={24} strokeWidth={2.25} /> Run History
-      </h2>
-      <InstructionsCard
-        pageKey="run-history"
-        description="A run compares one vendor inventory file against one Miva catalog snapshot and produces rows to review, approve, or reject. A batch is the set of approved, changed rows from a run turned into ready-to-import Miva CSV files -- a single run can produce more than one batch over time, since each time you approve more rows and generate a batch, that becomes a new one. The Runs table below is where reconciliation happens; the Batches table is where you track what's actually been generated and imported."
-        steps={[
-          "Search by run ID, status, or vendor to find a specific run.",
-          "Open a run to review its rows, approve or reject changes, and generate a batch.",
-          "Open a batch, then push it to Miva via API (the default method) or download its CSVs as a backup -- and record the import outcome from there.",
-        ]}
-      />
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <History size={24} strokeWidth={2.25} /> Run History
+        </h2>
+        <InstructionsCard
+          pageKey="run-history"
+          description="A run compares one vendor inventory file against one Miva catalog snapshot and produces rows to review, approve, or reject. A batch is the set of approved, changed rows from a run turned into ready-to-import Miva CSV files -- a single run can produce more than one batch over time, since each time you approve more rows and generate a batch, that becomes a new one. The Runs table below is where reconciliation happens; the Batches table is where you track what's actually been generated and imported."
+          steps={[
+            "Search by run ID, status, or vendor to find a specific run.",
+            "Open a run to review its rows, approve or reject changes, and generate a batch.",
+            "Open a batch, then push it to Miva via API (the default method) or download its CSVs as a backup -- and record the import outcome from there.",
+          ]}
+        />
+      </div>
       <div className="filters">
         <div className="search-input">
           <Search size={14} />

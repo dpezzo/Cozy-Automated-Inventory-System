@@ -137,25 +137,23 @@ export default function ManageUsersPage() {
 
   return (
     <div>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+      <div className="page-header">
         <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <Users size={24} strokeWidth={2.25} /> Manage Users
         </h2>
-        <button className="primary" onClick={() => setShowAddUser(true)}>
+        <InstructionsCard
+          pageKey="manage-users"
+          description="Add operators and admins, change roles, and deactivate accounts."
+          steps={[
+            "Click + Add user to invite someone new.",
+            "Click Edit to change a user's email, display name, password, or Final approver setting.",
+            "Change a user's role or deactivate their account from the table below.",
+          ]}
+        />
+        <Link to="/settings" className="page-header-link">← Back to settings</Link>
+        <button className="primary page-header-action" onClick={() => setShowAddUser(true)}>
           <UserPlus size={16} /> Add user
         </button>
-      </div>
-      <InstructionsCard
-        pageKey="manage-users"
-        description="Add operators and admins, change roles, and deactivate accounts."
-        steps={[
-          "Click + Add user to invite someone new.",
-          "Click Edit to change a user's email, display name, password, or Final approver setting.",
-          "Change a user's role or deactivate their account from the table below.",
-        ]}
-      />
-      <div className="card">
-        <Link to="/settings">Back to settings</Link>
       </div>
       {error && <ErrorBanner message={error} />}
 

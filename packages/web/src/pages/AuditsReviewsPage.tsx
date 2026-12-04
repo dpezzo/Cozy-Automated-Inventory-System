@@ -564,18 +564,20 @@ function LegacyComparisonSection() {
 export default function AuditsReviewsPage() {
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <ClipboardCheck size={24} strokeWidth={2.25} /> Audits &amp; Reviews
-      </h2>
-      <InstructionsCard
-        pageKey="audits"
-        description="A dedicated home for one-time or periodic checks that fall outside the regular reconciliation workflow."
-        steps={[
-          "Upload the file the audit needs to compare against (e.g. the legacy system's export).",
-          "Choose which run to audit.",
-          "Run the audit and review the results.",
-        ]}
-      />
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <ClipboardCheck size={24} strokeWidth={2.25} /> Audits &amp; Reviews
+        </h2>
+        <InstructionsCard
+          pageKey="audits"
+          description="A dedicated home for one-time or periodic checks that fall outside the regular reconciliation workflow."
+          steps={[
+            "Upload the file the audit needs to compare against (e.g. the legacy system's export).",
+            "Choose which run to audit.",
+            "Run the audit and review the results.",
+          ]}
+        />
+      </div>
       <LegacyComparisonSection />
     </div>
   );

@@ -391,21 +391,22 @@ export default function HomePage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <RefreshCcw size={24} strokeWidth={2.25} /> Inventory Update
-      </h2>
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <RefreshCcw size={24} strokeWidth={2.25} /> Inventory Update
+        </h2>
+        <InstructionsCard
+          pageKey="home"
+          description="Update your Miva store's inventory by working through the three steps below."
+          steps={[
+            "Upload the vendor's inventory file (or a file for any of the supported vendors), or, for vendors with a download link, download it on the Download from link tab.",
+            "Upload a Miva catalog snapshot, pull one via API, or reuse one you already pulled earlier today (e.g. for another vendor) from the dropdown below.",
+            "Select both files and start reconciliation to generate a review.",
+            "On the next page, review the proposed changes, approve or reject them, and generate a batch -- you'll push it to Miva from there.",
+          ]}
+        />
+      </div>
       {error && <ErrorBanner message={error} />}
-
-      <InstructionsCard
-        pageKey="home"
-        description="Update your Miva store's inventory by working through the three steps below."
-        steps={[
-          "Upload the vendor's inventory file (or a file for any of the supported vendors), or, for vendors with a download link, download it on the Download from link tab.",
-          "Upload a Miva catalog snapshot, pull one via API, or reuse one you already pulled earlier today (e.g. for another vendor) from the dropdown below.",
-          "Select both files and start reconciliation to generate a review.",
-          "On the next page, review the proposed changes, approve or reject them, and generate a batch -- you'll push it to Miva from there.",
-        ]}
-      />
 
       <div className="grid cols-4" style={{ marginBottom: 20 }}>
         <div className="stat">

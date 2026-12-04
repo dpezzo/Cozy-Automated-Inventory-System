@@ -50,15 +50,15 @@ export default function SessionTimeoutPage() {
 
   return (
     <div>
-      <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <Timer size={24} strokeWidth={2.25} /> Session Timeout
-      </h2>
-      <InstructionsCard
-        pageKey="session-timeout"
-        description="Choose how many minutes of inactivity sign a user out automatically. Everyone sees a warning with a 60-second countdown (and a 'Stay signed in' button) before it happens."
-      />
-      <div className="card">
-        <Link to="/settings">Back to settings</Link>
+      <div className="page-header">
+        <h2 style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          <Timer size={24} strokeWidth={2.25} /> Session Timeout
+        </h2>
+        <InstructionsCard
+          pageKey="session-timeout"
+          description="Choose how many minutes of inactivity sign a user out automatically. Everyone sees a warning with a 60-second countdown (and a 'Stay signed in' button) before it happens."
+        />
+        <Link to="/settings" className="page-header-link">← Back to settings</Link>
       </div>
       <div className="card">
         <h3>Idle timeout</h3>
