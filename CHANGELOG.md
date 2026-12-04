@@ -10,6 +10,7 @@ Cale ticked "Remember for future runs" on two Olliix replaced-SKU rows, pushed t
 ### Changed (follow-up, same day: "tighten up the other pages as needed")
 - Every page now uses a shared `.page-header` row: title, collapsed Instructions, page details and the back link on one line (expanded instructions drop to their own full-width line). The nine settings pages lose their separate "Back to settings" card; the link sits at the right of the header, before the Add button on Manage Users/Vendors. Batch detail's info card (status, vendor, run, created) moves into its header with back links to run history and the run.
 - Global spacing: `.card` padding 20 to 16 and margin 20 to 14, `.grid` gap 16 to 12, `.main` top padding 24 to 18, stat tiles smaller (value 26px to 22px). Viewport-filling tables' bottom offset updated 64 to 54px to match.
+- Card titles (`.card > h3:first-child`) drop the browser's default top margin, so the Runs/Batches cards on Run History and every other titled card start right at the padding.
 
 ### Changed
 - Run Review hides rows a standing approval already approved, with a "Show auto-approved (n)" filter toggle. They still go into the batch. When shown, they offer only Reset to pending (no Acknowledge or Remember).

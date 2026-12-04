@@ -156,6 +156,9 @@ a { color: var(--blue); }
   box-shadow: var(--shadow-sm);
 }
 
+/* A card's title sits right at the card's top padding instead of adding the browser's default ~18px heading margin. */
+.card > h3:first-child { margin-top: 0; margin-bottom: 10px; }
+
 .settings-tile {
   display: block;
   text-decoration: none;
