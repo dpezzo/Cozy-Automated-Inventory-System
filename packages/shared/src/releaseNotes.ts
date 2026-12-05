@@ -12,6 +12,12 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-04",
+    items: [
+      "New vendor: Warm & Safe. Upload their daily inventory file (SKU, Product Name, Stock Status) like any other vendor; \"In Stock\" and \"Out of Stock\" are converted to quantities automatically. Products match on Miva's MPN, so Warm & Safe products in Miva need their Warm & Safe SKU in the MPN field before they can update.",
+    ],
+  },
+  {
     date: "2026-12-03",
     items: [
       "Run Review: rows already approved by a \"Remember for future runs\" standing approval are now hidden, since they need no action. They still go into the batch. Tick \"Show auto-approved\" to see them.",

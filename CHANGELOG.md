@@ -2,6 +2,21 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-04 - Warm & Safe vendor added
+
+### Why
+Darren asked to add Warm & Safe as the next vendor from a sample file (`Vendors/wns-inventory-2026-12-04.csv`), pushed straight to the app rather than entered through the Manage Vendors form.
+
+### Added
+- Migration 0022 (Postgres + SQLite) inserts vendor `wns` ("Warm & Safe"): simple_csv, SKU matched to Miva MPN (`sku-to-mpn`), brand allowlist `Warm & Safe` (338 products in the 11/22 Miva pull), in-stock threshold 6, columns SKU / Product Name / Stock Status with stock words "In Stock" -> 6 and "Out of Stock" -> 0. `ON CONFLICT DO NOTHING` / `INSERT OR IGNORE`. No code changes: the generic parser already handles status-word files.
+
+### Notes (checked against the sample file and the 11/22 Miva pull, with the real parsers and reconcile)
+- Detection is clean: none of the built-in parsers or Acme accept the file, so uploads are identified as Warm & Safe.
+- A run today would match almost nothing: 1 of 587 rows (SKU 71014004). Miva's Warm & Safe products don't carry W&S SKUs: 42 of 338 have an MPN, mostly names like "G4 Mens 90W" on parent products; size variants have none; no GTINs. Miva MPNs must be filled with W&S SKUs before this vendor is useful.
+- 373 rows are blocked DUPLICATE_VENDOR_SKU: the file repeats each product's SKU on its "Trade Up" / "Trade In" listings (126 SKUs repeated). Only 3 repeated SKUs disagree on stock status (31747013, 31747014, 31957132).
+- 18 rows have a blank SKU (gift certificates and some Dark Grey / colors sizes) and are blocked BLANK_VENDOR_SKU.
+- Every Warm & Safe product has a blank DS_INV_MGT, so matches will carry the MIVA_NOT_DROPSHIP_TRACKED warning until it is set.
+
 ## 2026-12-03 - Run Review: hide auto-approved rows, compact header
 
 ### Why
