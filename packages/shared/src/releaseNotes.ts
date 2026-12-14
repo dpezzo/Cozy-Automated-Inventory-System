@@ -12,6 +12,10 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-14",
+    items: ["Autopilot: if checking the mailbox fails, the Autopilot page now says why (for example, the sign-in was refused) instead of just \"Command failed\"."],
+  },
+  {
     date: "2026-12-04",
     items: [
       "New vendor: Warm & Safe. Upload their daily inventory file (SKU, Product Name, Stock Status) like any other vendor; \"In Stock\" and \"Out of Stock\" are converted to quantities automatically. Products match on Miva's MPN, so Warm & Safe products in Miva need their Warm & Safe SKU in the MPN field before they can update.",

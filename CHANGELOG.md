@@ -2,6 +2,14 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-14 - Autopilot shows why the mailbox check failed
+
+### Why
+First live test: the Autopilot page showed only "Last check ... with an error: Command failed", which is what the IMAP library says for almost any server refusal. Darren's test email sat unprocessed with no way to tell why.
+
+### Changed
+- `autopilot/imapError.ts`: the poll error now names a refused sign-in and includes the mail server's own reply (or the connection error code). No credentials are included. Test added.
+
 ## 2026-12-04 - Warm & Safe vendor added
 
 ### Why

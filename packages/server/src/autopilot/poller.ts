@@ -2,6 +2,7 @@ import { ImapInboxSource, imapConfigFromEnv, type InboxSource } from "./inbox";
 import { processInboundMessage } from "./processMessage";
 import { getAutopilotMode, getEnabledSince } from "./settings";
 import { isFeatureEnabled } from "../domain/featureFlags";
+import { describeMailboxError } from "./imapError";
 
 const POLL_INTERVAL_MS = 2 * 60 * 1000;
 
@@ -38,7 +39,7 @@ export async function pollOnce(source: InboxSource | null = defaultSource()): Pr
     return handled;
   } catch (err) {
     status.lastPollAt = new Date().toISOString();
-    status.lastError = err instanceof Error ? err.message : String(err);
+    status.lastError = describeMailboxError(err);
     console.error("Autopilot poll failed:", status.lastError);
     return 0;
   } finally {
