@@ -2,6 +2,14 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-14 - Refused report emails are recorded
+
+### Why
+The first Autopilot test processed the email but no report arrived, and nothing said why. Resend reports a refusal in its return value instead of throwing, and both report senders ignored it. An active placeholder admin (`darren@example.com`) was in the recipient list, the suspected cause (not confirmed).
+
+### Changed
+- `mail/deliverEmail.ts` (new): the one send path for the batch report and the Autopilot report. Drops placeholder addresses (example.com and other reserved domains) and writes an `EMAIL_SEND_FAILED` Activity Log entry when a send is refused, throws, or has no usable recipient. Tests added.
+
 ## 2026-12-14 - Autopilot shows why the mailbox check failed
 
 ### Why

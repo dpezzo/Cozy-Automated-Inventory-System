@@ -2,6 +2,7 @@ import { getRepository } from "../db";
 import { getRunSummary, getWarningCodeBreakdown } from "../domain/runService";
 import { vendorSlugFromRuleId } from "../domain/batchService";
 import type { MivaPushTarget, PushBatchResult } from "../miva/mivaApiPush"; // type-only: avoids a runtime import cycle with mivaApiPush.ts, which imports sendBatchReportEmail itself.
+import { deliverEmail } from "./deliverEmail";
 import { getResendClient } from "./resendClient";
 import {
   renderBatchReportHtml,
@@ -100,9 +101,8 @@ export async function sendBatchReportEmail(params: {
     if (!data) return;
 
     const to = await repo.getReportRecipientEmail();
-    await resend.emails.send({
-      from: process.env.EMAIL_FROM_ADDRESS || "onboarding@resend.dev",
-      to,
+    await deliverEmail(resend, {
+      to: [to],
       subject: renderBatchReportSubject(data),
       html: renderBatchReportHtml(data),
       text: renderBatchReportText(data),

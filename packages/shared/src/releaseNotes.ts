@@ -13,7 +13,7 @@ export interface ReleaseNoteEntry {
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
     date: "2026-12-14",
-    items: ["Autopilot: if checking the mailbox fails, the Autopilot page now says why (for example, the sign-in was refused) instead of just \"Command failed\"."],
+    items: ["Autopilot: if checking the mailbox fails, the Autopilot page now says why (for example, the sign-in was refused) instead of just \"Command failed\".", "Report emails: if one can't be sent, the Activity Log now shows \"Email send failed\" with the reason. Placeholder addresses such as example.com are skipped."],
   },
   {
     date: "2026-12-04",

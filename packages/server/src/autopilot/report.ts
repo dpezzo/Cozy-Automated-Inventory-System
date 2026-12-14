@@ -1,4 +1,5 @@
 import { getRepository, type AutopilotOutcome } from "../db";
+import { deliverEmail } from "../mail/deliverEmail";
 import { getResendClient } from "../mail/resendClient";
 import type { BrakeResult } from "./brake";
 
@@ -108,8 +109,7 @@ export async function sendAutopilotReport(data: AutopilotReportData): Promise<vo
     const to = new Set(await listAdminRecipients());
     if (data.sender && data.outcome !== "IGNORED") to.add(data.sender);
     if (to.size === 0) return;
-    await resend.emails.send({
-      from: process.env.EMAIL_FROM_ADDRESS || "onboarding@resend.dev",
+    await deliverEmail(resend, {
       to: [...to],
       subject: renderAutopilotSubject(data),
       html: renderAutopilotHtml(data),

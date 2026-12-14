@@ -18,7 +18,7 @@ vi.mock("../domain/batchService", () => ({ vendorSlugFromRuleId: (ruleId: string
 function baseRepo(overrides: Record<string, unknown> = {}) {
   return {
     getReportEnabled: vi.fn().mockResolvedValue(true),
-    getReportRecipientEmail: vi.fn().mockResolvedValue("ops@example.com"),
+    getReportRecipientEmail: vi.fn().mockResolvedValue("ops@customdomain.com"),
     getMivaActiveSite: vi.fn().mockResolvedValue("development"),
     findBatchById: vi.fn().mockResolvedValue({ id: "batch-1", runId: "run-1" }),
     findRunById: vi.fn().mockResolvedValue({ id: "run-1", ruleId: "acme-inventory-v1", runDate: "2026-10-15" }),
@@ -91,7 +91,7 @@ describe("sendBatchReportEmail", () => {
     await sendBatchReportEmail({ batchId: "batch-1", target: "update", action: "API_PUSH_SUCCEEDED", pushResult: basePushResult() });
 
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0]![0].to).toBe("someone-else@customdomain.com");
+    expect(send.mock.calls[0]![0].to).toEqual(["someone-else@customdomain.com"]);
   });
 
   it("swallows a resend.emails.send rejection and logs it, never throwing", async () => {
