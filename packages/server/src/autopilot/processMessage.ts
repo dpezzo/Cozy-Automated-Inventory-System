@@ -105,6 +105,40 @@ interface FinalOutcome {
   report: AutopilotReportData | null;
 }
 
+/** The run that already exists for a stored file, if any (a failed one doesn't count). */
+export async function findEarlierRun(fileId: string) {
+  return (await getRepository().listRuns()).find((r) => r.vendorFileId === fileId && r.status !== "failed");
+}
+
+/** Compares a stored vendor file against a fresh Miva snapshot and checks the safety brake. Creates a run; pushes nothing. */
+export async function reviewStoredFile(upload: Awaited<ReturnType<typeof uploadVendorFileAutoDetect>>, userId: string, deps: ProcessDeps) {
+  const repo = getRepository();
+  const notes: string[] = [];
+  const snapshot = await deps.pullSnapshot(userId);
+  const mivaSite = await deps.getMivaSite();
+  const run = await createRun({ vendorFileId: upload.file.id, mivaFileId: snapshot.file.id, runDate: todayInNewYork(), createdBy: userId });
+  const brake = await brakeForRun(run.id, upload.file);
+  const trackedEmpty = trackedStockEmptyProducts((await repo.listRunRows(run.id)).map((r) => r.row));
+
+  const parserVersion = upload.parserVersion ?? null;
+  const parserFellBackFrom = upload.parserFellBackFrom ?? null;
+  if (parserVersion) {
+    notes.push(
+      parserFellBackFrom
+        ? `The file was read with parser ${parserVersion}. The active parser (${parserFellBackFrom}) did not fit it, so another version was used automatically. Check Manage Vendors if the vendor changed its file layout.`
+        : `The file was read with parser ${parserVersion}.`,
+    );
+  }
+  notes.push(
+    brake.hold
+      ? "A run was created for review. A later stage of autopilot would have waited for a person on this one."
+      : "A run was created for review. A later stage of autopilot would have pushed this on its own.",
+  );
+  const outcome: AutopilotOutcome = brake.hold ? "HELD" : "REVIEWED";
+  const parser = parserVersion ? { parserVersion, parserFellBackFrom } : {};
+  return { run, brake, mivaSite, trackedEmpty, notes, outcome, snapshotFileId: snapshot.file.id, parser };
+}
+
 /**
  * Handles one inbound email end to end (Stage 1: review only). Every path ends
  * with exactly one autopilot_messages row, which is also what makes a message
@@ -277,8 +311,7 @@ async function decide(message: InboundMessage, deps: ProcessDeps): Promise<Final
 
   // Step 3: one run per inventory file, compared against a fresh Miva snapshot.
   const target = inventory[0]!;
-  const existingRuns = await repo.listRuns();
-  const earlierRun = target.result.duplicateOf ? existingRuns.find((r) => r.vendorFileId === target.result.file.id && r.status !== "failed") : undefined;
+  const earlierRun = target.result.duplicateOf ? await findEarlierRun(target.result.file.id) : undefined;
   if (earlierRun) {
     return {
       outcome: "DUPLICATE",
@@ -300,29 +333,11 @@ async function decide(message: InboundMessage, deps: ProcessDeps): Promise<Final
     };
   }
 
-  const snapshot = await deps.pullSnapshot(user.id);
-  const mivaSite = await deps.getMivaSite();
-  const run = await createRun({ vendorFileId: target.result.file.id, mivaFileId: snapshot.file.id, runDate: todayInNewYork(), createdBy: user.id });
-  const brake = await brakeForRun(run.id, target.result.file);
-  const trackedEmpty = trackedStockEmptyProducts((await repo.listRunRows(run.id)).map((r) => r.row));
-
-  const parserVersion = target.result.parserVersion ?? null;
-  const parserFellBackFrom = target.result.parserFellBackFrom ?? null;
-  if (parserVersion) {
-    notes.push(
-      parserFellBackFrom
-        ? `The file was read with parser ${parserVersion}. The active parser (${parserFellBackFrom}) did not fit it, so another version was used automatically. Check Manage Vendors if the vendor changed its file layout.`
-        : `The file was read with parser ${parserVersion}.`,
-    );
-  }
+  const review = await reviewStoredFile(target.result, user.id, deps);
+  const { run, brake, mivaSite, trackedEmpty, outcome } = review;
   const extra = inventory.length - 1;
   if (extra > 0) notes.push(`${extra} more inventory file${extra === 1 ? "" : "s"} came in the same email and were stored but not run; send them one per email.`);
-  notes.push(
-    brake.hold
-      ? "A run was created for review. A later stage of autopilot would have waited for a person on this one."
-      : "A run was created for review. A later stage of autopilot would have pushed this on its own.",
-  );
-  const outcome: AutopilotOutcome = brake.hold ? "HELD" : "REVIEWED";
+  notes.push(...review.notes);
   return {
     outcome,
     vendorKey: target.planned.vendorKey,
@@ -332,9 +347,9 @@ async function decide(message: InboundMessage, deps: ProcessDeps): Promise<Final
       brake,
       mivaSite,
       trackedEmpty,
-      snapshotFileId: snapshot.file.id,
+      snapshotFileId: review.snapshotFileId,
       attachments: usable.map((a) => a.filename),
-      ...(parserVersion ? { parserVersion, parserFellBackFrom } : {}),
+      ...review.parser,
     },
     report: {
       outcome,
@@ -346,6 +361,7 @@ async function decide(message: InboundMessage, deps: ProcessDeps): Promise<Final
       notes,
       brake,
       mivaSite,
+      trackedEmpty,
     },
   };
 }

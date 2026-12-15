@@ -1,4 +1,5 @@
 import { getRepository } from "../db";
+import { getVendorDownloadLink } from "../domain/vendorDownloadService";
 import { ValidationError } from "../errors";
 import { DEFAULT_BRAKE_LIMITS, type BrakeLimits } from "./brake";
 import { parseSenderList } from "./senders";
@@ -12,6 +13,25 @@ const BRAKE_KEY = "autopilot_brake_limits";
 const ENABLED_SINCE_KEY = "autopilot_enabled_since";
 const vendorEnabledKey = (vendorKey: string) => `autopilot_vendor_enabled:${vendorKey}`;
 const vendorSendersKey = (vendorKey: string) => `autopilot_vendor_senders:${vendorKey}`;
+const vendorDownloadKey = (vendorKey: string) => `autopilot_vendor_download:${vendorKey}`;
+const DOWNLOAD_TIME_KEY = "autopilot_download_time";
+
+/** Eastern time, 24-hour HH:MM (Darren, 2026-12-14). */
+export const DEFAULT_DOWNLOAD_TIME = "07:00";
+const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export async function getDownloadTime(): Promise<string> {
+  const raw = await getRepository().getAppSetting(DOWNLOAD_TIME_KEY);
+  return raw !== null && TIME_OF_DAY.test(raw) ? raw : DEFAULT_DOWNLOAD_TIME;
+}
+
+export async function setDownloadTime(value: unknown): Promise<string> {
+  if (typeof value !== "string" || !TIME_OF_DAY.test(value)) {
+    throw new ValidationError("INVALID_AUTOPILOT_SETTINGS", "The download time must be a time of day, such as 07:00.");
+  }
+  await getRepository().setAppSetting(DOWNLOAD_TIME_KEY, value);
+  return value;
+}
 
 export const DEFAULT_HOLD_MINUTES = 10;
 /** Used for any vendor that has never had its own list saved (Darren, 2026-11-18). */
@@ -101,6 +121,9 @@ export interface VendorAutopilotSetting {
   vendorLabel: string;
   enabled: boolean;
   approvedSenders: string[];
+  /** Whether a download link is saved (the link itself is never sent from here: it carries an access key). */
+  hasDownloadLink: boolean;
+  downloadScheduled: boolean;
 }
 
 export async function listVendorAutopilotSettings(): Promise<VendorAutopilotSetting[]> {
@@ -113,18 +136,27 @@ export async function listVendorAutopilotSettings(): Promise<VendorAutopilotSett
       vendorLabel: c.vendorLabel,
       enabled: await isVendorAutopilotEnabled(c.vendorKey),
       approvedSenders: await getVendorApprovedSenders(c.vendorKey),
+      hasDownloadLink: (await getVendorDownloadLink(c.vendorKey)) !== null,
+      downloadScheduled: (await getRepository().getAppSetting(vendorDownloadKey(c.vendorKey))) === "true",
     });
   }
   return result;
 }
 
-export async function setVendorAutopilot(vendorKey: string, patch: { enabled?: unknown; approvedSenders?: unknown }): Promise<void> {
+export async function setVendorAutopilot(vendorKey: string, patch: { enabled?: unknown; approvedSenders?: unknown; downloadScheduled?: unknown }): Promise<void> {
   const repo = getRepository();
   const config = await repo.findVendorConfigByKey(vendorKey);
   if (!config || !config.isActive) throw new ValidationError("VENDOR_NOT_FOUND", `Vendor "${vendorKey}" was not found.`);
   if (patch.enabled !== undefined) {
     if (typeof patch.enabled !== "boolean") throw new ValidationError("INVALID_AUTOPILOT_SETTINGS", "enabled must be true or false.");
     await repo.setAppSetting(vendorEnabledKey(vendorKey), String(patch.enabled));
+  }
+  if (patch.downloadScheduled !== undefined) {
+    if (typeof patch.downloadScheduled !== "boolean") throw new ValidationError("INVALID_AUTOPILOT_SETTINGS", "downloadScheduled must be true or false.");
+    if (patch.downloadScheduled && (await getVendorDownloadLink(vendorKey)) === null) {
+      throw new ValidationError("INVALID_AUTOPILOT_SETTINGS", `${config.vendorLabel} has no download link. Add one in Manage Vendors first.`);
+    }
+    await repo.setAppSetting(vendorDownloadKey(vendorKey), String(patch.downloadScheduled));
   }
   if (patch.approvedSenders !== undefined) {
     if (typeof patch.approvedSenders !== "string") {

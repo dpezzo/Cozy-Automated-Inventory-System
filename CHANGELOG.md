@@ -2,6 +2,19 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-14 - Scheduled daily download for vendors with a download link
+
+### Why
+K&H gives a download link instead of emailing its file, and autopilot only read the mailbox.
+
+### Added
+- `autopilot/scheduledDownload.ts`: once per vendor per day, at the first check at or after a set Eastern time (default 7:00 AM), downloads the file and puts it through the same run, safety brake and report steps as an emailed one. Unchanged files are recorded but not emailed; failures are emailed and not retried until the next day.
+- Autopilot page: "Scheduled downloads" card (per-vendor checkbox and the daily time). Works without a mailbox; needs the feature on and mode not Off.
+- Vendor-agnostic: any vendor with a download link. Review only, nothing is pushed.
+
+### Fixed
+- The emailed-file Autopilot report did not include the used-up tracked products list added earlier today (it was only stored with the message).
+
 ## 2026-12-14 - Used-up tracked products go back to the vendor file, and are flagged
 
 ### Why

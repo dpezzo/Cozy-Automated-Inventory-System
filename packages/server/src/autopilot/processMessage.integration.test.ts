@@ -108,6 +108,7 @@ describe("processInboundMessage (Stage 1, review only)", () => {
     const outcome = await processInboundMessage(email(), deps);
     expect(["REVIEWED", "HELD"]).toContain(outcome);
     expect(pulls).toBe(1);
+    expect(reports[0]?.trackedEmpty).toEqual([]);
 
     const [message] = await repo.listAutopilotMessages(1);
     expect(message!.runId).toBeTruthy();

@@ -23,6 +23,7 @@ export default function AutopilotPage() {
   const [settings, setSettings] = useState<AutopilotSettings | null>(null);
   const [senderDrafts, setSenderDrafts] = useState<Record<string, string>>({});
   const [holdDraft, setHoldDraft] = useState("");
+  const [timeDraft, setTimeDraft] = useState("");
   const [brakeDraft, setBrakeDraft] = useState<Record<keyof AutopilotBrakeLimits, string> | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,6 +33,7 @@ export default function AutopilotPage() {
     setSettings(next);
     setSenderDrafts(Object.fromEntries(next.vendors.map((v) => [v.vendorKey, v.approvedSenders.join(", ")])));
     setHoldDraft(String(next.holdMinutes));
+    setTimeDraft(next.downloadTime);
     setBrakeDraft({
       minRowRatio: String(Math.round(next.brakeLimits.minRowRatio * 100)),
       maxChangedPercent: String(next.brakeLimits.maxChangedPercent),
@@ -121,7 +123,7 @@ export default function AutopilotPage() {
                 disabled={disabled}
                 onChange={() => void save({ mode: "review" }, "Autopilot is reviewing and reporting only.")}
               />
-              Review only (reads the mailbox and reports; sends nothing to Miva)
+              Review only (reads the mailbox, runs scheduled downloads and reports; sends nothing to Miva)
             </label>
             <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 8 }}>
               Mailbox: {settings.poller.mailboxConfigured ? "connected settings found" : "not set up on this server (AUTOPILOT_IMAP_USER / AUTOPILOT_IMAP_PASSWORD missing)"}.{" "}
@@ -166,6 +168,51 @@ export default function AutopilotPage() {
                 </div>
               </div>
             ))}
+          </div>
+
+          <div className="card">
+            <h3>Scheduled downloads</h3>
+            <p style={{ fontSize: 13, color: "var(--muted)" }}>
+              For vendors with a download link, the hub can fetch the file once a day, then review and report it like an emailed one. An unchanged file is skipped. Autopilot must be in review mode.
+            </p>
+            {settings.vendors.filter((v) => v.hasDownloadLink).length === 0 ? (
+              <p style={{ fontSize: 13 }}>
+                No vendor has a download link yet. Add one in <Link to="/settings/vendors">Manage Vendors</Link>.
+              </p>
+            ) : (
+              settings.vendors
+                .filter((v) => v.hasDownloadLink)
+                .map((v) => (
+                  <label key={v.vendorKey} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                    <input
+                      type="checkbox"
+                      checked={v.downloadScheduled}
+                      disabled={disabled}
+                      onChange={(e) =>
+                        void save(
+                          { vendors: { [v.vendorKey]: { downloadScheduled: e.target.checked } } },
+                          `${v.vendorLabel} scheduled download ${e.target.checked ? "on" : "off"}.`,
+                        )
+                      }
+                    />
+                    <strong>{v.vendorLabel}</strong>
+                  </label>
+                ))
+            )}
+            <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
+              <label htmlFor="autopilot-download-time">Daily at</label>
+              <input id="autopilot-download-time" type="time" value={timeDraft} disabled={disabled} onChange={(e) => setTimeDraft(e.target.value)} />
+              <span>Eastern</span>
+              <button
+                disabled={disabled || !timeDraft || timeDraft === settings.downloadTime}
+                onClick={() => void save({ downloadTime: timeDraft }, "Download time saved.")}
+              >
+                Save time
+              </button>
+            </div>
+            <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 8 }}>
+              Runs once a day per vendor. If you turn a vendor on after today's time has passed, its download starts within a couple of minutes.
+            </p>
           </div>
 
           <div className="card">
@@ -216,7 +263,7 @@ export default function AutopilotPage() {
           </div>
 
           <div className="card">
-            <h3>Recent emails</h3>
+            <h3>Recent emails and downloads</h3>
             {settings.recent.length === 0 ? (
               <p style={{ fontSize: 13, color: "var(--muted)" }}>Nothing handled yet.</p>
             ) : (
@@ -235,7 +282,7 @@ export default function AutopilotPage() {
                     {settings.recent.map((m) => (
                       <tr key={m.id}>
                         <td>{formatEastern(m.createdAt)}</td>
-                        <td>{m.sender ?? ""}</td>
+                        <td>{m.sender ?? (m.messageId.startsWith("download:") ? "Scheduled download" : "")}</td>
                         <td>{m.subject ?? ""}</td>
                         <td>{OUTCOME_LABEL[m.outcome] ?? m.outcome}</td>
                         <td>

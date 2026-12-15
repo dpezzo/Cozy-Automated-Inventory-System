@@ -84,6 +84,8 @@ import {
   setBrakeLimits,
   listVendorAutopilotSettings,
   setVendorAutopilot,
+  getDownloadTime,
+  setDownloadTime,
 } from "./autopilot/settings";
 import { getPollStatus } from "./autopilot/poller";
 
@@ -1203,6 +1205,7 @@ async function autopilotSnapshot() {
     featureEnabled: (await getFeatureFlags()).autopilot,
     mode: await getAutopilotMode(),
     holdMinutes: await getHoldMinutes(),
+    downloadTime: await getDownloadTime(),
     brakeLimits: await getBrakeLimits(),
     vendors: await listVendorAutopilotSettings(),
     poller: getPollStatus(),
@@ -1222,17 +1225,18 @@ router.put(
   "/admin/autopilot",
   requireAdmin,
   asyncHandler(async (req, res) => {
-    const body = (req.body ?? {}) as { mode?: unknown; holdMinutes?: unknown; brakeLimits?: unknown; vendors?: unknown };
+    const body = (req.body ?? {}) as { mode?: unknown; holdMinutes?: unknown; brakeLimits?: unknown; vendors?: unknown; downloadTime?: unknown };
     const changed: Record<string, unknown> = {};
     if (body.mode !== undefined) changed.mode = await setAutopilotMode(body.mode);
     if (body.holdMinutes !== undefined) changed.holdMinutes = await setHoldMinutes(body.holdMinutes);
+    if (body.downloadTime !== undefined) changed.downloadTime = await setDownloadTime(body.downloadTime);
     if (body.brakeLimits !== undefined) changed.brakeLimits = await setBrakeLimits(body.brakeLimits);
     if (body.vendors !== undefined) {
       if (typeof body.vendors !== "object" || body.vendors === null || Array.isArray(body.vendors)) {
         throw new ValidationError("INVALID_AUTOPILOT_SETTINGS", "vendors must be an object keyed by vendor key.");
       }
       const vendorChanges: Record<string, unknown> = {};
-      for (const [vendorKey, patch] of Object.entries(body.vendors as Record<string, { enabled?: unknown; approvedSenders?: unknown }>)) {
+      for (const [vendorKey, patch] of Object.entries(body.vendors as Record<string, { enabled?: unknown; approvedSenders?: unknown; downloadScheduled?: unknown }>)) {
         await setVendorAutopilot(vendorKey, patch ?? {});
         vendorChanges[vendorKey] = patch;
       }

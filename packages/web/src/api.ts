@@ -186,7 +186,8 @@ export const api = {
     mode?: "off" | "review";
     holdMinutes?: number;
     brakeLimits?: AutopilotBrakeLimits;
-    vendors?: Record<string, { enabled?: boolean; approvedSenders?: string }>;
+    downloadTime?: string;
+    vendors?: Record<string, { enabled?: boolean; approvedSenders?: string; downloadScheduled?: boolean }>;
   }) => request<AutopilotSettings>("/admin/autopilot", { method: "PUT", body: JSON.stringify(patch) }),
   listCatalogViews: () => request<CatalogViewsPayload>("/catalog-views"),
   createCatalogView: (input: { name: string; isShared: boolean; config: CatalogViewConfig }) =>
@@ -319,6 +320,8 @@ export interface AutopilotVendorSetting {
   vendorLabel: string;
   enabled: boolean;
   approvedSenders: string[];
+  hasDownloadLink: boolean;
+  downloadScheduled: boolean;
 }
 
 export interface AutopilotMessageDto {
@@ -337,6 +340,8 @@ export interface AutopilotSettings {
   featureEnabled: boolean;
   mode: "off" | "review";
   holdMinutes: number;
+  /** Eastern time, HH:MM. */
+  downloadTime: string;
   brakeLimits: AutopilotBrakeLimits;
   vendors: AutopilotVendorSetting[];
   poller: { mailboxConfigured: boolean; lastPollAt: string | null; lastError: string | null; lastHandledCount: number };
