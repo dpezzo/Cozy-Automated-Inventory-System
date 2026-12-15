@@ -765,6 +765,10 @@ function reconcileCore(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
     if (!seenMissingKeys.has(key)) continue;
 
     const current = currentValuesFromMiva(row);
+    if (isNativelyTrackedWithStock(row)) {
+      results.push(trackedMissingRow(row, getMivaIdentifierRaw(row), normalized.normalized, current));
+      continue;
+    }
     // If Miva already shows this product as discontinued, there is nothing
     // to propose or review: the app never *sets* NO LONGER AVAILABLE based
     // on a missing vendor occurrence (DEV-001), but recognizing an
@@ -863,6 +867,38 @@ function missingProposedNlaRow(
     proposed,
     changed: !managedValuesEqual(current, proposed),
     isEligibleForApproval: true,
+  };
+}
+
+/**
+ * Pass 2 row for a product missing from the vendor's file that Miva's own inventory
+ * tracking controls: its absence from the file says nothing about its stock, so nothing is
+ * proposed. Same blocker as a tracked product that IS in the file.
+ */
+function trackedMissingRow(
+  row: MivaRawRow,
+  rawIdentifier: string | null,
+  normalizedKey: string | null,
+  current: Partial<ManagedValues>,
+): ReconciliationRow {
+  return {
+    sourceRowNumber: null,
+    itemNo: null,
+    rawUpc: rawIdentifier,
+    normalizedUpc: normalizedKey,
+    description: null,
+    productCode: row.productCode,
+    matchOutcome: "MISSING - REVIEW REQUIRED",
+    reviewClass: "BLOCKED",
+    warningCodes: [],
+    blockerCodes: ["MIVA_BUILT_IN_INVENTORY_TRACKED"],
+    totalQtyRaw: null,
+    expectedDate: null,
+    expectedDateSources: [],
+    current,
+    proposed: {},
+    changed: false,
+    isEligibleForApproval: false,
   };
 }
 
@@ -1158,6 +1194,11 @@ function reconcileDual(vendorRows: VendorRawRow[], mivaRows: MivaRawRow[], optio
     const alreadyDiscontinued = (current.simpleInventory ?? "").trim() === "NO LONGER AVAILABLE";
     const gtinKey = normalizeGtin(row.gtinRaw).normalized;
     const mpnKey = normalizeSku(row.mpnRaw).normalized;
+
+    if (isNativelyTrackedWithStock(row)) {
+      results.push(trackedMissingRow(row, row.gtinRaw ?? row.mpnRaw, gtinKey ?? mpnKey ?? null, current));
+      continue;
+    }
 
     // Same rule as the single-identifier pass 2: missing live products are proposed NLA as
     // a row-by-row WARNING unless someone brought them back.

@@ -2,6 +2,15 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-14 - Miva-tracked products missing from a vendor file are no longer proposed NLA
+
+### Why
+`mw-7v-car-charger` has Miva inventory tracking on with 6 in stock, but a run proposed NO LONGER AVAILABLE because it was not in the vendor file. The tracking check only ran for products found in the file.
+
+### Changed
+- `shared/reconcile.ts`: both missing-from-vendor passes (single-identifier and UPC-or-SKU) now check Miva tracking first. A tracked product with a stock count of 0 or more is BLOCKED (`MIVA_BUILT_IN_INVENTORY_TRACKED`) with nothing proposed. Tests added.
+- Existing runs are not recalculated.
+
 ## 2026-12-14 - Refused report emails are recorded
 
 ### Why

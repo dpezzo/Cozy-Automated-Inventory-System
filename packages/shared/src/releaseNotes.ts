@@ -13,7 +13,7 @@ export interface ReleaseNoteEntry {
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
     date: "2026-12-14",
-    items: ["Autopilot: if checking the mailbox fails, the Autopilot page now says why (for example, the sign-in was refused) instead of just \"Command failed\".", "Report emails: if one can't be sent, the Activity Log now shows \"Email send failed\" with the reason. Placeholder addresses such as example.com are skipped."],
+    items: ["Fixed: a product that Miva tracks itself (inventory tracking on) is no longer proposed as No Longer Available just because it is missing from the vendor's file. It shows as blocked instead. Runs created before this fix are unchanged, so don't approve that proposal in an older run.", "Autopilot: if checking the mailbox fails, the Autopilot page now says why (for example, the sign-in was refused) instead of just \"Command failed\".", "Report emails: if one can't be sent, the Activity Log now shows \"Email send failed\" with the reason. Placeholder addresses such as example.com are skipped."],
   },
   {
     date: "2026-12-04",

@@ -244,6 +244,29 @@ describe("reconcile: Miva built-in inventory tracking blocker", () => {
   });
 });
 
+describe("reconcile: Miva-tracked products missing from the vendor file", () => {
+  for (const matchStrategy of ["upc-to-gtin", "sku-to-mpn", "upc-or-sku"] as const) {
+    it(`never proposes NLA for one (${matchStrategy})`, () => {
+      const config = { ...OLLIIX_RULE_CONFIG, matchStrategy };
+      const miva = [mivaRow({ trackInventory: "1", currentStockLevel: "6" })];
+      const { rows } = reconcile([], miva, { config, runDate: RUN_DATE, discontinuedUpcs: new Set(["000000000999"]) });
+      expect(rows).toHaveLength(1);
+      expect(rows[0]!.matchOutcome).toBe("MISSING - REVIEW REQUIRED");
+      expect(rows[0]!.reviewClass).toBe("BLOCKED");
+      expect(rows[0]!.blockerCodes).toEqual(["MIVA_BUILT_IN_INVENTORY_TRACKED"]);
+      expect(rows[0]!.warningCodes).toEqual([]);
+      expect(rows[0]!.proposed).toEqual({});
+      expect(rows[0]!.isEligibleForApproval).toBe(false);
+    });
+  }
+
+  it("still proposes NLA when tracking is off", () => {
+    const miva = [mivaRow({ trackInventory: "0", currentStockLevel: "6" })];
+    const { rows } = reconcile([], miva, { config: OLLIIX_RULE_CONFIG, runDate: RUN_DATE });
+    expect(rows[0]!.proposed.simpleInventory).toBe("NO LONGER AVAILABLE");
+  });
+});
+
 describe("reconcile: matchStrategy upc-or-sku", () => {
   const DUAL_CONFIG = { ...OLLIIX_RULE_CONFIG, matchStrategy: "upc-or-sku" as const };
 
