@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { reconcile } from "./reconcile";
+import { reconcile, trackedStockEmptyProducts } from "./reconcile";
 import { VENDOR_REGISTRY } from "./vendorRegistry";
 import type { MivaRawRow, VendorRawRow } from "./types";
 
@@ -198,9 +198,9 @@ describe("reconcile: DS_INV_MGT tracked-flag warnings", () => {
 });
 
 describe("reconcile: Miva built-in inventory tracking blocker", () => {
-  it("blocks a genuine match when Miva's native tracking is on and stock is zero or greater", () => {
+  it("blocks a genuine match when Miva's native tracking is on and there is stock", () => {
     const olliix = [emptyOlliixRow({ upcRaw: "000000000999", totalQtyRaw: "10" })];
-    const miva = [mivaRow({ trackInventory: "1", currentStockLevel: "0" })];
+    const miva = [mivaRow({ trackInventory: "1", currentStockLevel: "2" })];
     const { rows } = reconcile(olliix, miva, { config: OLLIIX_RULE_CONFIG, runDate: RUN_DATE });
     expect(rows).toHaveLength(1);
     expect(rows[0]!.matchOutcome).toBe("MATCHED");
@@ -216,6 +216,25 @@ describe("reconcile: Miva built-in inventory tracking blocker", () => {
     const { rows } = reconcile(olliix, miva, { config: OLLIIX_RULE_CONFIG, runDate: RUN_DATE });
     expect(rows).toHaveLength(1);
     expect(rows[0]!.blockerCodes).not.toContain("MIVA_BUILT_IN_INVENTORY_TRACKED");
+  });
+
+  for (const stock of ["0", "-1"]) {
+    it(`hands a tracked product with stock ${stock} back to the vendor file and flags it`, () => {
+      const olliix = [emptyOlliixRow({ upcRaw: "000000000999", totalQtyRaw: "10" })];
+      const miva = [mivaRow({ currentSimpleInventory: "SOLD OUT", trackInventory: "1", currentStockLevel: stock })];
+      const { rows } = reconcile(olliix, miva, { config: OLLIIX_RULE_CONFIG, runDate: RUN_DATE });
+      expect(rows[0]!.proposed.simpleInventory).toBe("IN STOCK");
+      expect(rows[0]!.reviewClass).toBe("WARNING");
+      expect(rows[0]!.warningCodes).toEqual(["MIVA_TRACKED_STOCK_EMPTY"]);
+      expect(rows[0]!.isEligibleForApproval).toBe(true);
+      expect(trackedStockEmptyProducts(rows)).toEqual(["P999"]);
+    });
+  }
+
+  it("flags a used-up tracked product that is also missing from the file", () => {
+    const miva = [mivaRow({ trackInventory: "1", currentStockLevel: "0" })];
+    const { rows } = reconcile([], miva, { config: OLLIIX_RULE_CONFIG, runDate: RUN_DATE });
+    expect(rows[0]!.warningCodes).toEqual(["MISSING_FROM_VENDOR_UNCONFIRMED_NLA", "MIVA_TRACKED_STOCK_EMPTY"]);
   });
 
   it("does not block when native tracking is on but the stock count is negative", () => {

@@ -23,6 +23,7 @@ function baseRepo(overrides: Record<string, unknown> = {}) {
     findBatchById: vi.fn().mockResolvedValue({ id: "batch-1", runId: "run-1" }),
     findRunById: vi.fn().mockResolvedValue({ id: "run-1", ruleId: "acme-inventory-v1", runDate: "2026-10-15" }),
     findVendorConfigByKey: vi.fn().mockResolvedValue({ vendorLabel: "Acme Test Brand" }),
+    listRunRows: vi.fn().mockResolvedValue([]),
     ...overrides,
   };
 }
@@ -92,6 +93,23 @@ describe("sendBatchReportEmail", () => {
 
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0]![0].to).toEqual(["someone-else@customdomain.com"]);
+  });
+
+  it("lists used-up tracked products and copies the admins so tracking gets turned off", async () => {
+    getResendClient.mockReturnValue({ emails: { send } });
+    getRepository.mockReturnValue(
+      baseRepo({
+        listRunRows: vi.fn().mockResolvedValue([{ row: { productCode: "P-EMPTY", warningCodes: ["MIVA_TRACKED_STOCK_EMPTY"] } }]),
+        listUsers: vi.fn().mockResolvedValue([{ email: "admin@customdomain.com", role: "admin", isActive: true }]),
+      }),
+    );
+
+    const { sendBatchReportEmail } = await import("./sendBatchReportEmail");
+    await sendBatchReportEmail({ batchId: "batch-1", target: "update", action: "API_PUSH_SUCCEEDED", pushResult: basePushResult() });
+
+    expect(send.mock.calls[0]![0].to).toEqual(["ops@customdomain.com", "admin@customdomain.com"]);
+    expect(send.mock.calls[0]![0].html).toContain("P-EMPTY");
+    expect(send.mock.calls[0]![0].text).toContain("P-EMPTY");
   });
 
   it("swallows a resend.emails.send rejection and logs it, never throwing", async () => {

@@ -1,3 +1,4 @@
+import { trackedStockEmptyProducts } from "@cozywinters/shared";
 import { getRepository, type AutopilotOutcome, type FileRecord, type UserRecord } from "../db";
 import { detectVendorFile } from "../vendor/vendorFileRegistry";
 import { uploadVendorFileAutoDetect, type UploadResult } from "../domain/uploadService";
@@ -303,6 +304,7 @@ async function decide(message: InboundMessage, deps: ProcessDeps): Promise<Final
   const mivaSite = await deps.getMivaSite();
   const run = await createRun({ vendorFileId: target.result.file.id, mivaFileId: snapshot.file.id, runDate: todayInNewYork(), createdBy: user.id });
   const brake = await brakeForRun(run.id, target.result.file);
+  const trackedEmpty = trackedStockEmptyProducts((await repo.listRunRows(run.id)).map((r) => r.row));
 
   const parserVersion = target.result.parserVersion ?? null;
   const parserFellBackFrom = target.result.parserFellBackFrom ?? null;
@@ -329,6 +331,7 @@ async function decide(message: InboundMessage, deps: ProcessDeps): Promise<Final
     details: {
       brake,
       mivaSite,
+      trackedEmpty,
       snapshotFileId: snapshot.file.id,
       attachments: usable.map((a) => a.filename),
       ...(parserVersion ? { parserVersion, parserFellBackFrom } : {}),

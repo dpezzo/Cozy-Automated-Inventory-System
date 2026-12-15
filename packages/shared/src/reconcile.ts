@@ -44,11 +44,35 @@ function isMivaRowInactive(row: MivaRawRow): boolean {
   return v === "false" || v === "0";
 }
 
-/** True when Miva's own native inventory tracking is turned on for this product AND its native stock count is a valid, non-negative number -- Cale stocks it himself right now, so the vendor's file must not drive it. Reuses parseTotalQty's exact "zero or greater" validity rule for the native stock count. */
-function isNativelyTrackedWithStock(row: MivaRawRow): boolean {
+/** Miva's native stock count for a product with inventory tracking on; null when tracking is off or the count is blank or unreadable. */
+function trackedStock(row: MivaRawRow): "available" | "empty" | null {
   const trackingEnabled = ["1", "true"].includes((row.trackInventory ?? "").trim().toLowerCase());
-  if (!trackingEnabled) return false;
-  return parseTotalQty(row.currentStockLevel).kind === "valid";
+  if (!trackingEnabled) return null;
+  const stock = parseTotalQty(row.currentStockLevel);
+  if (stock.kind === "negative") return "empty";
+  if (stock.kind !== "valid") return null;
+  return stock.value > 0 ? "available" : "empty";
+}
+
+/** True while Miva tracks this product and still has some on hand: Cale's own stock sells first, so the vendor's file must not drive it. */
+function isNativelyTrackedWithStock(row: MivaRawRow): boolean {
+  return trackedStock(row) === "available";
+}
+
+/**
+ * Flags rows whose product is still tracked in Miva with nothing left, so someone turns
+ * tracking off. The vendor file drives these rows as usual; a CLEAN one becomes a WARNING
+ * so it is seen before approval.
+ */
+function flagTrackedStockEmpty(rows: ReconciliationRow[], mivaRows: MivaRawRow[]): void {
+  const empty = new Set(mivaRows.filter((r) => trackedStock(r) === "empty").map((r) => r.productCode));
+  if (empty.size === 0) return;
+  for (const row of rows) {
+    if (row.productCode === null || !empty.has(row.productCode)) continue;
+    if (row.matchOutcome !== "MATCHED" && row.matchOutcome !== "MISSING - REVIEW REQUIRED") continue;
+    row.warningCodes = [...row.warningCodes, "MIVA_TRACKED_STOCK_EMPTY"];
+    if (row.reviewClass === "CLEAN") row.reviewClass = "WARNING";
+  }
 }
 
 /**
@@ -388,6 +412,12 @@ export interface ReconcileResult {
   rows: ReconciliationRow[];
 }
 
+/** Product codes in a run that need Miva's inventory tracking turned off (see MIVA_TRACKED_STOCK_EMPTY). */
+export function trackedStockEmptyProducts(rows: ReconciliationRow[]): string[] {
+  const codes = rows.filter((r) => r.warningCodes.includes("MIVA_TRACKED_STOCK_EMPTY")).map((r) => r.productCode!);
+  return [...new Set(codes)].sort((a, b) => a.localeCompare(b));
+}
+
 /**
  * Runs the full reconciliation engine over one vendor's raw parsed rows and
  * produces one ReconciliationRow per vendor row plus one per Miva product
@@ -402,6 +432,7 @@ export function reconcile(rawVendorRows: VendorRawRow[], mivaRows: MivaRawRow[],
   const vendorRows = applyBroughtBack(applyDiscontinuedList(rawVendorRows, options), options);
   const visible = excludeHiddenProducts(vendorRows, mivaRows, options.config);
   const result = reconcileCore(visible.vendorRows, visible.mivaRows, options);
+  flagTrackedStockEmpty(result.rows, visible.mivaRows);
   // Carry the vendor-reported phase onto each vendor-sourced row for display in Run Review.
   // Done once here (not at every row-construction site) and only when the vendor actually
   // supplied one, so rows for vendors without a phase column are byte-identical to before.

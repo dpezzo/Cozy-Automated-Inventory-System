@@ -75,7 +75,7 @@ export const VENDOR_EXCEPTION_CATEGORIES = {
   // Warnings about the matched Miva product's own current state (already NLA, not tracked,
   // parent inactive) and the vendor's lifecycle phase. Not something the vendor can fix, but
   // they are exactly the rows a reviewer needs to see in the exported report.
-  MIVA_STATUS_WARNINGS: ["MIVA_NOT_DROPSHIP_TRACKED", "MIVA_CURRENTLY_NLA", "MIVA_MARKED_DISCONTINUED", "MIVA_PARENT_INACTIVE"],
+  MIVA_STATUS_WARNINGS: ["MIVA_NOT_DROPSHIP_TRACKED", "MIVA_CURRENTLY_NLA", "MIVA_MARKED_DISCONTINUED", "MIVA_PARENT_INACTIVE", "MIVA_TRACKED_STOCK_EMPTY"],
   PRODUCT_PHASE_WARNINGS: ["UNRECOGNIZED_PRODUCT_PHASE"],
   UNMATCHED_IN_MIVA: ["NO_MIVA_MATCH"],
 } as const satisfies Record<string, (BlockerCode | WarningCode)[]>;

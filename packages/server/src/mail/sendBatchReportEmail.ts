@@ -1,3 +1,5 @@
+import { trackedStockEmptyProducts } from "@cozywinters/shared";
+import { listAdminRecipients } from "../autopilot/report";
 import { getRepository } from "../db";
 import { getRunSummary, getWarningCodeBreakdown } from "../domain/runService";
 import { vendorSlugFromRuleId } from "../domain/batchService";
@@ -32,11 +34,12 @@ async function buildBatchReportData(params: {
   const run = await repo.findRunById(batch.runId);
   if (!run) return null;
 
-  const [runSummary, warningBreakdown, activeSite, vendorConfig] = await Promise.all([
+  const [runSummary, warningBreakdown, activeSite, vendorConfig, runRows] = await Promise.all([
     getRunSummary(run.id),
     getWarningCodeBreakdown(run.id),
     repo.getMivaActiveSite(),
     repo.findVendorConfigByKey(vendorSlugFromRuleId(run.ruleId)),
+    repo.listRunRows(run.id),
   ]);
 
   // byDecisionStatus buckets are mutually exclusive and sum to runSummary.total,
@@ -69,6 +72,7 @@ async function buildBatchReportData(params: {
     },
     warningBreakdown,
     skippedCount,
+    trackedEmptyProducts: trackedStockEmptyProducts(runRows.map((r) => r.row)),
     failedRowSamples: params.pushResult.results
       .filter((r) => !r.success)
       .slice(0, MAX_FAILED_SAMPLES_FETCHED)
@@ -100,9 +104,11 @@ export async function sendBatchReportEmail(params: {
     const data = await buildBatchReportData(params);
     if (!data) return;
 
-    const to = await repo.getReportRecipientEmail();
+    // A tracked product that ran out needs Cale, who isn't the usual recipient: include the admins then.
+    const to = new Set([await repo.getReportRecipientEmail()]);
+    if (data.trackedEmptyProducts.length > 0) for (const admin of await listAdminRecipients()) to.add(admin);
     await deliverEmail(resend, {
-      to: [to],
+      to: [...to],
       subject: renderBatchReportSubject(data),
       html: renderBatchReportHtml(data),
       text: renderBatchReportText(data),

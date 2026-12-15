@@ -25,6 +25,7 @@ function baseData(overrides: Partial<BatchReportEmailData> = {}): BatchReportEma
     runSummary: { total: 20, byReviewClass: { CLEAN: 10, WARNING: 5, BLOCKED: 5 }, changed: 10, unchanged: 10 },
     warningBreakdown: [{ code: "MIVA_PARENT_INACTIVE", count: 3 }],
     skippedCount: 5,
+    trackedEmptyProducts: [],
     failedRowSamples: [],
     ...overrides,
   };

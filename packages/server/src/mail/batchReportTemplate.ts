@@ -25,6 +25,8 @@ export interface BatchReportEmailData {
   };
   warningBreakdown: { code: string; count: number }[];
   skippedCount: number;
+  /** Products still tracked in Miva with no stock left; someone needs to turn tracking off. */
+  trackedEmptyProducts: string[];
   failedRowSamples: { productCode: string; errorMessage: string }[];
 }
 
@@ -63,6 +65,8 @@ const COLOR = {
 } as const;
 
 const FONT_STACK = "'Inter', -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+
+const TRACKED_EMPTY_LABEL = "Turn off inventory tracking in Miva (tracked stock is used up)";
 
 function isSuccess(data: BatchReportEmailData): boolean {
   return data.action === "API_PUSH_SUCCEEDED";
@@ -253,6 +257,11 @@ export function renderBatchReportHtml(data: BatchReportEmailData): string {
             </tr>
             <tr>
               <td style="padding:0 28px 8px;">
+                ${
+                  data.trackedEmptyProducts.length > 0
+                    ? `${sectionHeader(TRACKED_EMPTY_LABEL, data.trackedEmptyProducts.length, COLOR.redSoft, COLOR.red)}${cappedList(data.trackedEmptyProducts.map(escapeHtml), data.trackedEmptyProducts.length)}`
+                    : ""
+                }
                 ${sectionHeader("Clean", cleanCount, COLOR.greenSoft, COLOR.green, cleanLink)}
                 <p style="font-size:13px;color:${COLOR.muted};font-family:${FONT_STACK};margin:6px 0 0;">
                   ${cleanCount} row(s) classified clean this run.
@@ -332,6 +341,9 @@ export function renderBatchReportText(data: BatchReportEmailData): string {
     `Warning: ${data.runSummary.byReviewClass.WARNING ?? 0} -- ${runLink}?reviewClass=WARNING`,
     `Skipped: ${data.skippedCount} -- ${runLink}?reviewClass=CLEAN,WARNING,BLOCKED,UNCHANGED&decisionStatus=PENDING,REJECTED`,
   ];
+  if (data.trackedEmptyProducts.length > 0) {
+    lines.push("", `${TRACKED_EMPTY_LABEL}:`, ...data.trackedEmptyProducts.map((c) => `  ${c}`));
+  }
   if (data.warningBreakdown.length > 0) {
     lines.push("", "Warning breakdown:");
     for (const w of data.warningBreakdown) lines.push(`  ${w.code}: ${w.count}`);

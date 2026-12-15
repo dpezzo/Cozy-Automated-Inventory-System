@@ -2,6 +2,16 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-14 - Used-up tracked products go back to the vendor file, and are flagged
+
+### Why
+Cale sells his own warehouse stock first. Once Miva's tracked count reaches 0 the vendor may still have the product, so it should keep selling even if tracking has not been turned off yet, and Cale needs to be told to turn it off.
+
+### Changed
+- `shared/reconcile.ts`: Miva controls a tracked product only while its stock is above 0. At 0 or below the vendor file drives it, with the new warning `MIVA_TRACKED_STOCK_EMPTY` (a CLEAN row becomes WARNING). A product missing from the file is proposed NLA again, with the same flag.
+- Batch report and Autopilot report list those products. When there are any, the batch report also goes to the active admins.
+- Replaces the "0 or more" rule in the entry below.
+
 ## 2026-12-14 - Miva-tracked products missing from a vendor file are no longer proposed NLA
 
 ### Why

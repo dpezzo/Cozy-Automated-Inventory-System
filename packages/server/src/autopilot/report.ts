@@ -15,7 +15,11 @@ export interface AutopilotReportData {
   brake: BrakeResult | null;
   /** Which Miva store the comparison snapshot came from. */
   mivaSite: string | null;
+  /** Products still tracked in Miva with no stock left; someone needs to turn tracking off. */
+  trackedEmpty?: string[];
 }
+
+const TRACKED_EMPTY_HEADING = "Cale: turn off inventory tracking in Miva for these (tracked stock is used up):";
 
 function appBaseUrl(): string {
   const configured = process.env.APP_BASE_URL;
@@ -57,6 +61,7 @@ export function renderAutopilotText(data: AutopilotReportData): string {
   if (data.fileNames.length > 0) lines.push(`Files: ${data.fileNames.join(", ")}`);
   if (data.mivaSite) lines.push(`Compared against the Miva ${data.mivaSite} site`);
   lines.push("", ...data.notes);
+  if (data.trackedEmpty?.length) lines.push("", TRACKED_EMPTY_HEADING, ...data.trackedEmpty.map((c) => `- ${c}`));
   if (data.brake) {
     lines.push("", ...(data.brake.hold ? ["Safety brake would have held this run:", ...data.brake.reasons.map((r) => `- ${r.message}`)] : ["Safety brake: passed."]));
     lines.push("", ...metricLines(data.brake));
@@ -76,6 +81,9 @@ export function renderAutopilotHtml(data: AutopilotReportData): string {
   if (data.fileNames.length > 0) meta.push(`Files: ${data.fileNames.join(", ")}`);
   if (data.mivaSite) meta.push(`Compared against the Miva ${data.mivaSite} site`);
   parts.push(...meta.map(p), ...data.notes.map(p));
+  if (data.trackedEmpty?.length) {
+    parts.push(`<p style="margin:12px 0 4px;"><strong>${escapeHtml(TRACKED_EMPTY_HEADING)}</strong></p><ul>${data.trackedEmpty.map(li).join("")}</ul>`);
+  }
   if (data.brake) {
     parts.push(
       data.brake.hold

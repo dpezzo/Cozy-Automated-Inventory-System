@@ -113,7 +113,9 @@ export type WarningCode =
   /** The vendor file lists this row's UPC on one or more OTHER SKUs too (a SKU replaced while the old one still appears, e.g. BR54-0664 and BR54-0664N). Miva's MPN matched this row's SKU; the hub can't tell which SKU is current, so it always warns, with the other SKUs and their quantities in skuSiblings, so someone can confirm Miva's MPN (Cale, 2026-12-01: "every time"). */
   | "VENDOR_SKU_REPLACED"
   /** Same-UPC SKU group where Miva's MPN matches NONE of the SKUs, but the UPC matches one Miva product by GTIN. The row with the most stock is proposed (approval row by row); Miva's MPN needs updating to whichever SKU is current. */
-  | "VENDOR_SKU_REPLACED_MPN_UNMATCHED";
+  | "VENDOR_SKU_REPLACED_MPN_UNMATCHED"
+  /** Miva's native "Track Inventory" is still on for this product but its stock is used up (0 or less). The vendor file drives it again so it can keep selling; flagged in Run Review and the report emails so someone turns tracking off in Miva. */
+  | "MIVA_TRACKED_STOCK_EMPTY";
 
 /** Other vendor-file rows that share this row's UPC under a different SKU (see VENDOR_SKU_REPLACED). */
 export interface SkuSiblingInfo {
@@ -145,7 +147,7 @@ export type BlockerCode =
   | "MISSING_FROM_OLLIIX"
   /** matchStrategy "upc-or-sku" only: a vendor row's UPC and SKU each cleanly resolve to exactly one Miva product, but to two DIFFERENT products -- never silently trust one over the other. */
   | "IDENTIFIER_MISMATCH"
-  /** A genuine vendor match against a Miva product with its native "Track Inventory" flag on and a valid (zero or greater) native stock count -- Cale stocks this product himself in his own warehouse, so it isn't actually dropshipped right now and the vendor's file must never drive its managed fields. Reverts to normal dropship reconciliation once Cale depletes his stock and turns Miva's tracking back off. */
+  /** A genuine vendor match against a Miva product with its native "Track Inventory" flag on and native stock above zero -- Cale stocks this product himself in his own warehouse, so it isn't actually dropshipped right now and the vendor's file must never drive its managed fields. Reverts to normal dropship reconciliation once that stock is used up (see MIVA_TRACKED_STOCK_EMPTY) or tracking is turned off. */
   | "MIVA_BUILT_IN_INVENTORY_TRACKED";
 
 export interface ManagedValues {
