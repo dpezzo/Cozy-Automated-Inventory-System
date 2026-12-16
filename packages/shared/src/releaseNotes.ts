@@ -12,6 +12,13 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-15",
+    items: [
+      "Runs now have a \"Download vendor file\" link at the top, so you can open the exact file a run used.",
+      "Autopilot: a run is no longer flagged \"would have been held\" just because products that are already No Longer Available aren't in the vendor's file.",
+    ],
+  },
+  {
     date: "2026-12-14",
     items: ["Autopilot: vendors with a download link can now be downloaded automatically once a day (7:00 AM Eastern to start; change it on the Autopilot page). The file is reviewed and reported like an emailed one; nothing is sent to Miva.", "Tracked products: your own stock still comes first, but once Miva's tracked count reaches 0 the vendor file takes over again. The row is flagged MIVA_TRACKED_STOCK_EMPTY and listed in the report emails so tracking can be turned off in Miva.", "Fixed: a product that Miva tracks itself (inventory tracking on) is no longer proposed as No Longer Available just because it is missing from the vendor's file. It shows as blocked instead. Runs created before this fix are unchanged, so don't approve that proposal in an older run.", "Autopilot: if checking the mailbox fails, the Autopilot page now says why (for example, the sign-in was refused) instead of just \"Command failed\".", "Report emails: if one can't be sent, the Activity Log now shows \"Email send failed\" with the reason. Placeholder addresses such as example.com are skipped."],
   },

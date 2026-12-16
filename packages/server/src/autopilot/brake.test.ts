@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { evaluateBrake, DEFAULT_BRAKE_LIMITS, type BrakeInput } from "./brake";
+import { countCarriedRows, evaluateBrake, DEFAULT_BRAKE_LIMITS, type BrakeInput } from "./brake";
 import { parseSenderList, isSenderApproved, passesAuthentication } from "./senders";
 
 const normal: BrakeInput = {
@@ -10,6 +10,38 @@ const normal: BrakeInput = {
   nlaProposalCount: 2,
   missingOrBlockedCount: 18,
 };
+
+describe("countCarriedRows", () => {
+  const NLA = "NO LONGER AVAILABLE";
+  const row = (matchOutcome: string, reviewClass: string, current: string, proposed?: string) =>
+    ({
+      matchOutcome,
+      reviewClass,
+      changed: proposed !== undefined && proposed !== current,
+      current: { simpleInventory: current },
+      proposed: proposed === undefined ? {} : { simpleInventory: proposed },
+    }) as Parameters<typeof countCarriedRows>[0][number];
+  const matched = row("MATCHED", "UNCHANGED", "IN STOCK", "IN STOCK");
+  const alreadyGone = row("MISSING - REVIEW REQUIRED", "UNCHANGED", NLA, NLA);
+
+  it("leaves out products that are already No Longer Available and absent from the file", () => {
+    const counts = countCarriedRows([...Array(47).fill(matched), ...Array(67).fill(alreadyGone)]);
+    expect(counts).toEqual({ carriedCount: 47, changedCarriedCount: 0, nlaProposalCount: 0, missingOrBlockedCount: 0 });
+  });
+
+  it("still counts a live product that newly disappears, and a blocked one", () => {
+    const counts = countCarriedRows([
+      matched,
+      row("MISSING - REVIEW REQUIRED", "WARNING", "IN STOCK", NLA),
+      row("MISSING - REVIEW REQUIRED", "BLOCKED", "IN STOCK"),
+    ]);
+    expect(counts).toEqual({ carriedCount: 3, changedCarriedCount: 1, nlaProposalCount: 1, missingOrBlockedCount: 2 });
+  });
+
+  it("ignores vendor rows that are not in Miva", () => {
+    expect(countCarriedRows([row("UNMATCHED - BRAND ELIGIBILITY UNKNOWN", "BLOCKED", "")]).carriedCount).toBe(0);
+  });
+});
 
 describe("evaluateBrake", () => {
   it("passes a normal Olliix-sized day, even though thousands of file rows are not in Miva", () => {

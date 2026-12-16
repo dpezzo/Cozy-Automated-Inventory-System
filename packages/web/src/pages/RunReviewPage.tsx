@@ -636,6 +636,13 @@ export default function RunReviewPage() {
           <span title={`A fingerprint of this vendor's settings (thresholds, matching strategy, brands) when the run was made. It changes whenever those settings change, so two runs with the same value used the same settings. Only relevant for debugging. Full value: ${run.ruleConfigHash}`}>
             Settings {run.ruleConfigHash.slice(0, 10)}
           </span>
+          <a
+            href={api.downloadFileUrl(run.vendorFileId)}
+            title="Download the vendor's file this run used, exactly as it was uploaded, emailed or downloaded."
+            style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+          >
+            <Download size={14} /> Download vendor file
+          </a>
           {runBatches.length > 0 && (
             <span>
               Batch{runBatches.length === 1 ? "" : "es"}:{" "}

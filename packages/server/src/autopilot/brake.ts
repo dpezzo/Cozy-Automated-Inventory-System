@@ -1,3 +1,5 @@
+import type { ReconciliationRow } from "@cozywinters/shared";
+
 /**
  * The autopilot safety brake: a pure check that decides whether a run looks
  * normal enough for a machine to handle on its own, or should wait for a person.
@@ -58,6 +60,31 @@ export interface BrakeResult {
   reasons: BrakeReason[];
   /** The numbers behind the decision, recorded on every message so the limits can be tuned from real data. */
   metrics: BrakeMetrics;
+}
+
+const UNMATCHED = "UNMATCHED - BRAND ELIGIBILITY UNKNOWN";
+const MISSING = "MISSING - REVIEW REQUIRED";
+const NLA_STATUS = "NO LONGER AVAILABLE";
+
+/**
+ * Counts a run's rows for the brake. Vendor rows not found in Miva don't count, and
+ * neither does a product that is already No Longer Available and absent from the
+ * file: that is the expected state, not a sign of a bad file.
+ */
+export function countCarriedRows(
+  rows: Pick<ReconciliationRow, "matchOutcome" | "reviewClass" | "changed" | "current" | "proposed">[],
+): Pick<BrakeInput, "carriedCount" | "changedCarriedCount" | "nlaProposalCount" | "missingOrBlockedCount"> {
+  const counts = { carriedCount: 0, changedCarriedCount: 0, nlaProposalCount: 0, missingOrBlockedCount: 0 };
+  for (const row of rows) {
+    if (row.matchOutcome === UNMATCHED) continue;
+    const missing = row.matchOutcome === MISSING;
+    if (missing && row.reviewClass !== "BLOCKED" && !row.changed && row.current.simpleInventory?.trim() === NLA_STATUS) continue;
+    counts.carriedCount++;
+    if (row.changed) counts.changedCarriedCount++;
+    if (row.changed && row.proposed.simpleInventory === NLA_STATUS && row.current.simpleInventory !== NLA_STATUS) counts.nlaProposalCount++;
+    if (missing || row.reviewClass === "BLOCKED") counts.missingOrBlockedCount++;
+  }
+  return counts;
 }
 
 function percent(part: number, whole: number): number | null {

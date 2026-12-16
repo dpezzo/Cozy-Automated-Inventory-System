@@ -6,7 +6,7 @@ import { createRun } from "../domain/runService";
 import { DISCONTINUED_LIST_VENDOR_KEY } from "../domain/discontinuedListService";
 import { pullMivaSnapshotFromApi } from "../miva/mivaProducts";
 import { ValidationError } from "../errors";
-import { evaluateBrake, type BrakeResult } from "./brake";
+import { countCarriedRows, evaluateBrake, type BrakeResult } from "./brake";
 import type { InboundMessage } from "./inbox";
 import { sendAutopilotReport, type AutopilotReportData } from "./report";
 import {
@@ -67,30 +67,13 @@ async function previousRowCountFor(file: FileRecord): Promise<number | null> {
   return earlier[0]?.rowCount ?? null;
 }
 
-const UNMATCHED = "UNMATCHED - BRAND ELIGIBILITY UNKNOWN";
-const NLA_STATUS = "NO LONGER AVAILABLE";
-
 async function brakeForRun(runId: string, file: FileRecord): Promise<BrakeResult> {
   const rows = await getRepository().listRunRows(runId);
-  let carried = 0;
-  let changedCarried = 0;
-  let nla = 0;
-  let missingOrBlocked = 0;
-  for (const { row } of rows) {
-    if (row.matchOutcome === UNMATCHED) continue;
-    carried++;
-    if (row.changed) changedCarried++;
-    if (row.changed && row.proposed.simpleInventory === NLA_STATUS && row.current.simpleInventory !== NLA_STATUS) nla++;
-    if (row.matchOutcome === "MISSING - REVIEW REQUIRED" || row.reviewClass === "BLOCKED") missingOrBlocked++;
-  }
   return evaluateBrake(
     {
       fileRowCount: file.rowCount ?? 0,
       previousRowCount: await previousRowCountFor(file),
-      carriedCount: carried,
-      changedCarriedCount: changedCarried,
-      nlaProposalCount: nla,
-      missingOrBlockedCount: missingOrBlocked,
+      ...countCarriedRows(rows.map((r) => r.row)),
     },
     await getBrakeLimits(),
   );

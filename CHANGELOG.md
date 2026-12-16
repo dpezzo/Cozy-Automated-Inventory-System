@@ -2,6 +2,16 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-15 - Download a run's vendor file; safety brake ignores already-discontinued products
+
+### Why
+The first scheduled K&H run had nothing wrong but was flagged "would have been held": the brake counted products that are already No Longer Available as missing from the file (about 59% against a 5% limit). There was also no way to open the file a run had used.
+
+### Changed
+- `autopilot/brake.ts`: `countCarriedRows` leaves out products that are already NLA and absent from the file. A live product that newly disappears still counts. Tests added.
+- Run Review header: "Download vendor file" link, using the existing `/api/files/:id/download` route.
+- Existing runs keep the brake result they were given.
+
 ## 2026-12-14 - Scheduled daily download for vendors with a download link
 
 ### Why
