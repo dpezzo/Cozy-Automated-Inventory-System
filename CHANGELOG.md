@@ -2,6 +2,15 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-16 - Autopilot files handled emails into Gmail labels
+
+### Why
+Every handled email stayed in the hubinventory@ inbox marked read, so processed, rejected and ignored mail all looked the same.
+
+### Added
+- `autopilot/filing.ts`: after each mailbox check, read inbox messages with a recorded outcome are moved to `Hub/Processed` (reviewed, held, already processed), `Hub/Needs attention` (rejected, failed, too large) or `Hub/Ignored`. Labels are created as needed. Existing handled mail is filed on the first pass.
+- Move only, never delete: filing refuses to run if the server has no IMAP MOVE. Mail the hub has no record of, and mail from before autopilot was switched on, stays in the inbox. Tests added.
+
 ## 2026-12-15 - Download a run's vendor file; safety brake ignores already-discontinued products
 
 ### Why

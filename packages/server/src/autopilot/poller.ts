@@ -3,6 +3,7 @@ import { processInboundMessage } from "./processMessage";
 import { getAutopilotMode, getEnabledSince } from "./settings";
 import { isFeatureEnabled } from "../domain/featureFlags";
 import { describeMailboxError } from "./imapError";
+import { getRepository } from "../db";
 
 const POLL_INTERVAL_MS = 2 * 60 * 1000;
 
@@ -32,9 +33,18 @@ export async function pollOnce(source: InboxSource | null = defaultSource()): Pr
   try {
     if (!(await isFeatureEnabled("autopilot")) || (await getAutopilotMode()) === "off") return 0;
     const sinceIso = await getEnabledSince();
-    const handled = await source.processUnread((m) => processInboundMessage(m).then(() => undefined), sinceIso ? new Date(sinceIso) : null);
+    const since = sinceIso ? new Date(sinceIso) : null;
+    const handled = await source.processUnread((m) => processInboundMessage(m).then(() => undefined), since);
+    // Filing is housekeeping: a problem with it is shown on the Autopilot page but undoes nothing.
+    let filingError: string | null = null;
+    try {
+      await source.fileHandled((id) => getRepository().getAutopilotMessageOutcome(id), since);
+    } catch (err) {
+      filingError = `emails were checked, but could not be moved into their labels. ${describeMailboxError(err)}`;
+      console.error("Autopilot filing failed:", filingError);
+    }
     status.lastPollAt = new Date().toISOString();
-    status.lastError = null;
+    status.lastError = filingError;
     status.lastHandledCount = handled;
     return handled;
   } catch (err) {

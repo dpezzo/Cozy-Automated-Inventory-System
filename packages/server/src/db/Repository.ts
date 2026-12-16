@@ -216,6 +216,8 @@ export interface Repository {
   // Email autopilot: one row per inbound message handled (see autopilot/processMessage.ts)
   /** True if a message with this Message-ID was already recorded. */
   hasAutopilotMessage(messageId: string): Promise<boolean>;
+  /** What autopilot did with this email; null if it has never handled it. */
+  getAutopilotMessageOutcome(messageId: string): Promise<AutopilotMessageRecord["outcome"] | null>;
   /** Returns null (and stores nothing) if the Message-ID was already recorded. */
   insertAutopilotMessage(input: InsertAutopilotMessageInput): Promise<AutopilotMessageRecord | null>;
   listAutopilotMessages(limit?: number): Promise<AutopilotMessageRecord[]>;

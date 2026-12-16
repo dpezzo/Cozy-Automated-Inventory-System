@@ -1144,6 +1144,11 @@ export class PostgresRepository implements Repository {
     return rows.length > 0;
   }
 
+  async getAutopilotMessageOutcome(messageId: string): Promise<AutopilotMessageRecord["outcome"] | null> {
+    const { rows } = await this.getPool().query("SELECT outcome FROM autopilot_messages WHERE message_id = $1", [messageId]);
+    return (rows[0]?.outcome as AutopilotMessageRecord["outcome"] | undefined) ?? null;
+  }
+
   async insertAutopilotMessage(input: InsertAutopilotMessageInput): Promise<AutopilotMessageRecord | null> {
     const { rows } = await this.getPool().query(
       "INSERT INTO autopilot_messages (message_id, sender, subject, outcome, vendor_key, file_id, run_id, details) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (message_id) DO NOTHING RETURNING *",

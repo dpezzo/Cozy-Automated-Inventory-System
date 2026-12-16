@@ -12,6 +12,12 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-16",
+    items: [
+      "Autopilot: once an email has been handled, it's moved out of the hubinventory inbox into a Gmail label: Hub/Processed, Hub/Needs attention, or Hub/Ignored. Nothing is deleted.",
+    ],
+  },
+  {
     date: "2026-12-15",
     items: [
       "Runs now have a \"Download vendor file\" link at the top, so you can open the exact file a run used.",

@@ -1,6 +1,7 @@
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { createHash } from "node:crypto";
+import { fileHandledMessages, type FilingClient, type OutcomeLookup } from "./filing";
 
 export interface InboundAttachment {
   filename: string;
@@ -33,6 +34,8 @@ export interface InboxSource {
    * (the autopilot dedupes on Message-ID), so a retry is harmless.
    */
   processUnread(handler: (message: InboundMessage) => Promise<void>, since: Date | null): Promise<number>;
+  /** Moves already-handled messages out of the inbox into their label (see filing.ts). Returns how many moved. */
+  fileHandled(outcomeFor: OutcomeLookup, since: Date | null): Promise<number>;
 }
 
 export interface ImapConfig {
@@ -50,9 +53,9 @@ export function imapConfigFromEnv(env: NodeJS.ProcessEnv = process.env): ImapCon
   return { host: env.AUTOPILOT_IMAP_HOST || "imap.gmail.com", port: Number(env.AUTOPILOT_IMAP_PORT) || 993, user, password };
 }
 
-const MAX_MESSAGE_BYTES = 30 * 1024 * 1024;
+export const MAX_MESSAGE_BYTES = 30 * 1024 * 1024;
 
-function fallbackMessageId(from: string | null, subject: string | null, date: Date | null, size: number): string {
+export function fallbackMessageId(from: string | null, subject: string | null, date: Date | null, size: number): string {
   const hash = createHash("sha256").update(`${from}|${subject}|${date?.toISOString()}|${size}`).digest("hex").slice(0, 32);
   return `<generated-${hash}@autopilot.local>`;
 }
@@ -60,7 +63,7 @@ function fallbackMessageId(from: string | null, subject: string | null, date: Da
 export class ImapInboxSource implements InboxSource {
   constructor(private readonly config: ImapConfig) {}
 
-  async processUnread(handler: (message: InboundMessage) => Promise<void>, since: Date | null): Promise<number> {
+  private newClient(): ImapFlow {
     const client = new ImapFlow({
       host: this.config.host,
       port: this.config.port,
@@ -70,7 +73,26 @@ export class ImapInboxSource implements InboxSource {
     });
     // An unhandled 'error' event (e.g. a dropped socket) would otherwise crash the whole server.
     client.on("error", (err: unknown) => console.error("Autopilot IMAP connection error:", err instanceof Error ? err.message : err));
+    return client;
+  }
 
+  async fileHandled(outcomeFor: OutcomeLookup, since: Date | null): Promise<number> {
+    const client = this.newClient();
+    await client.connect();
+    try {
+      const lock = await client.getMailboxLock("INBOX");
+      try {
+        return await fileHandledMessages(client as unknown as FilingClient, outcomeFor, since);
+      } finally {
+        lock.release();
+      }
+    } finally {
+      await client.logout().catch(() => undefined);
+    }
+  }
+
+  async processUnread(handler: (message: InboundMessage) => Promise<void>, since: Date | null): Promise<number> {
+    const client = this.newClient();
     let handled = 0;
     await client.connect();
     try {

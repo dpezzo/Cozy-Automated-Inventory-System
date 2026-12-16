@@ -1302,6 +1302,11 @@ export class SqliteRepository implements Repository {
     return this.conn().prepare("SELECT 1 FROM autopilot_messages WHERE message_id = ?").get(messageId) !== undefined;
   }
 
+  async getAutopilotMessageOutcome(messageId: string): Promise<AutopilotMessageRecord["outcome"] | null> {
+    const row = this.conn().prepare("SELECT outcome FROM autopilot_messages WHERE message_id = ?").get(messageId) as { outcome: AutopilotMessageRecord["outcome"] } | undefined;
+    return row?.outcome ?? null;
+  }
+
   async insertAutopilotMessage(input: InsertAutopilotMessageInput): Promise<AutopilotMessageRecord | null> {
     const id = randomUUID();
     const result = this.conn()
