@@ -14,6 +14,7 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
     date: "2026-12-19",
     items: [
+      "Settings: new Shopper Approved Feed page (admins). Turn it on to get a private link that Shopper Approved reads weekly, so its product list stays in step with the live Miva catalog.",
       "Run History has a new Started by column on both the Runs and Batches tables, and each run page shows it too: Autopilot for automatic runs, or the person who started it.",
     ],
   },

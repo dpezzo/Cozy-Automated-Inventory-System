@@ -8,6 +8,7 @@ import { router, errorHandler } from "./routes";
 import { startAutopilotPoller } from "./autopilot/poller";
 import { startDownloadScheduler } from "./autopilot/scheduledDownload";
 import { startAutoPurgeScheduler } from "./domain/autoPurge";
+import { FeedUnavailableError, getFeedToken, recordFetch, renderFeed, startFeedRefreshScheduler, tokenMatches } from "./domain/shopperApprovedFeed";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -71,6 +72,28 @@ async function main() {
     res.json({ status: "ok", dbDriver: driver, commitSha });
   });
 
+  // Public product feed for Shopper Approved. The secret in the link is the only access control, so a
+  // wrong or missing token looks exactly like a page that does not exist.
+  app.get("/feeds/shopperapproved/:file", async (req, res, next) => {
+    try {
+      const given = String(req.params.file ?? "").replace(/\.csv$/, "");
+      if (!tokenMatches(given, await getFeedToken())) {
+        res.status(404).type("text/plain").send("Not found");
+        return;
+      }
+      const feed = await renderFeed();
+      await recordFetch();
+      res.set("Cache-Control", "no-store");
+      res.type("text/csv").send(feed.csv);
+    } catch (err) {
+      if (err instanceof FeedUnavailableError) {
+        res.status(503).type("text/plain").send("The feed is temporarily unavailable.");
+        return;
+      }
+      next(err);
+    }
+  });
+
   app.use("/api", router);
 
   // Serve the built React app as static files (single-process modular
@@ -99,6 +122,7 @@ async function main() {
   const autopilotPoller = startAutopilotPoller();
   const downloadScheduler = startDownloadScheduler();
   const autoPurgeScheduler = startAutoPurgeScheduler();
+  const feedRefreshScheduler = startFeedRefreshScheduler();
 
   function shutdown() {
     // eslint-disable-next-line no-console
@@ -106,6 +130,7 @@ async function main() {
     autopilotPoller?.stop();
     downloadScheduler.stop();
     autoPurgeScheduler.stop();
+    feedRefreshScheduler.stop();
     server.close(() => process.exit(0));
   }
   process.on("SIGINT", shutdown);

@@ -2,6 +2,17 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-19 - Shopper Approved product feed
+
+### Why
+Shopper Approved's product list was loaded once by hand and had drifted from Miva. Its Product Integration page can read a CSV from a link once a week, so the hub now serves one.
+
+### Added
+- `domain/shopperApprovedFeed.ts`: builds the feed from the newest snapshot pulled from the LIVE Miva store (dev pulls and manual uploads are never used). Included: active Normal products, active Parent products, and Variants of active parents (a variant's own active flag is ignored). Columns follow Shopper Approved's CSV template: `id, title, description, brand/manufacturer, link, image_link, mpn, item_group_id, gtin`. `id` is the Miva product code (the checkout page sends the ordered item's code); `item_group_id` is the parent's code for variants (the product page asks for reviews by the parent's code). Description repeats the name, as the snapshot has no description. Missing brand or MPN values are left blank and counted, never invented.
+- Public link `GET /feeds/shopperapproved/<secret>.csv` (index.ts, before the session and API routes). Wrong or missing secret returns 404; no live snapshot returns 503; never cached. Each successful read is recorded.
+- Nightly refresh at 04:30 Eastern (checked every 10 minutes, once per Eastern day): when the feed is on, the hub points at the live store and the newest live snapshot is over 20 hours old, it pulls a fresh one as Autopilot.
+- Settings > Shopper Approved Feed (admins): turn on (creates the secret), copy the link, download a preview CSV, replace the link, turn off, and see counts, last read by Shopper Approved and the last nightly check. Routes `GET /api/admin/shopper-approved-feed`, `POST .../enable|regenerate|disable`, `GET .../preview.csv`. Activity log: `SHOPPER_APPROVED_FEED_ENABLED`, `_LINK_REPLACED`, `_DISABLED` (the secret itself is never logged). Off by default. Tests added.
+
 ## 2026-12-19 - Run History shows who started each run
 
 ### Why

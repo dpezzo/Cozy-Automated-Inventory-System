@@ -22,6 +22,7 @@ import FeaturesPage from "./pages/FeaturesPage";
 import AutopilotPage from "./pages/AutopilotPage";
 import ActivityLogPage from "./pages/ActivityLogPage";
 import DiscontinuedListPage from "./pages/DiscontinuedListPage";
+import ShopperApprovedFeedPage from "./pages/ShopperApprovedFeedPage";
 import { DataSizeAlert } from "./components/DataSizeAlert";
 import { ActiveSiteBanner } from "./components/ActiveSiteBanner";
 import { IdleTimeoutGuard } from "./components/IdleTimeoutGuard";
@@ -213,6 +214,14 @@ export default function App() {
           element={
             <RequireAuth>
               <ManageVendorsPage />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/settings/shopper-approved"
+          element={
+            <RequireAuth>
+              <ShopperApprovedFeedPage />
             </RequireAuth>
           }
         />

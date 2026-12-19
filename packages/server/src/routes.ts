@@ -54,6 +54,7 @@ import { listUsers, createUser, updateUser, deactivateUser } from "./domain/user
 import { previewClearData, clearData } from "./domain/adminService";
 import { getAutoPurgeStatus, setAutoPurgeSettings } from "./domain/autoPurge";
 import { actorLabeler } from "./domain/actorLabel";
+import { disableFeed, enableFeed, getFeedStatus, renderFeed, FeedUnavailableError } from "./domain/shopperApprovedFeed";
 import { getPickerHistoryDays, setPickerHistoryDays, pickerHistoryCutoff } from "./domain/pickerHistory";
 import {
   listVendorConfigs,
@@ -955,6 +956,66 @@ router.put(
       details: { days },
     });
     res.json({ days });
+  }),
+);
+
+// ---------- Shopper Approved product feed (admin only; the public link itself is served in index.ts) ----------
+
+router.get(
+  "/admin/shopper-approved-feed",
+  requireAdmin,
+  asyncHandler(async (_req, res) => {
+    res.json(await getFeedStatus());
+  }),
+);
+
+for (const [route, action, regenerate] of [
+  ["enable", "SHOPPER_APPROVED_FEED_ENABLED", false],
+  ["regenerate", "SHOPPER_APPROVED_FEED_LINK_REPLACED", true],
+] as const) {
+  router.post(
+    `/admin/shopper-approved-feed/${route}`,
+    requireAdmin,
+    asyncHandler(async (req, res) => {
+      await enableFeed(regenerate);
+      await getRepository().insertAuditLog({ actorId: req.session.userId!, action, entityType: "system", entityId: null, details: {} });
+      res.json(await getFeedStatus());
+    }),
+  );
+}
+
+router.post(
+  "/admin/shopper-approved-feed/disable",
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    await disableFeed();
+    await getRepository().insertAuditLog({
+      actorId: req.session.userId!,
+      action: "SHOPPER_APPROVED_FEED_DISABLED",
+      entityType: "system",
+      entityId: null,
+      details: {},
+    });
+    res.json(await getFeedStatus());
+  }),
+);
+
+/** The exact file Shopper Approved would read, for checking before the link is given to them. */
+router.get(
+  "/admin/shopper-approved-feed/preview.csv",
+  requireAdmin,
+  asyncHandler(async (_req, res) => {
+    try {
+      const feed = await renderFeed();
+      res.set("Content-Disposition", "attachment; filename=\"shopper-approved-feed-preview.csv\"");
+      res.type("text/csv").send(feed.csv);
+    } catch (err) {
+      if (err instanceof FeedUnavailableError) {
+        res.status(503).json({ error: "FEED_UNAVAILABLE", message: err.message });
+        return;
+      }
+      throw err;
+    }
   }),
 );
 

@@ -90,6 +90,10 @@ export const api = {
     request<ClearDataResult>("/admin/clear-data", { method: "POST", body: JSON.stringify({ scope, confirm: true }) }),
 
   getAutoPurge: () => request<AutoPurgeStatus>("/admin/auto-purge"),
+  getShopperApprovedFeed: () => request<ShopperApprovedFeedStatus>("/admin/shopper-approved-feed"),
+  enableShopperApprovedFeed: () => request<ShopperApprovedFeedStatus>("/admin/shopper-approved-feed/enable", { method: "POST" }),
+  regenerateShopperApprovedFeed: () => request<ShopperApprovedFeedStatus>("/admin/shopper-approved-feed/regenerate", { method: "POST" }),
+  disableShopperApprovedFeed: () => request<ShopperApprovedFeedStatus>("/admin/shopper-approved-feed/disable", { method: "POST" }),
   setAutoPurge: (settings: AutoPurgeSettings) =>
     request<AutoPurgeStatus>("/admin/auto-purge", { method: "PUT", body: JSON.stringify(settings) }),
 
@@ -664,6 +668,26 @@ export interface AutoPurgeSettings {
   catalogDays: number;
   /** Eastern time, 24-hour HH:MM. */
   time: string;
+}
+
+export interface ShopperApprovedFeedStatus {
+  enabled: boolean;
+  /** Path of the secret link; null when the feed is off. */
+  path: string | null;
+  lastFetchedAt: string | null;
+  lastRefresh: { at: string; pulled: boolean; error: string | null } | null;
+  snapshot: { uploadedAt: string } | null;
+  counts: {
+    rows: number;
+    normals: number;
+    parents: number;
+    variants: number;
+    variantsSkipped: number;
+    missingIdentifiers: number;
+    missingLink: number;
+    missingImage: number;
+  } | null;
+  problem: string | null;
 }
 
 export interface AutoPurgeStatus {
