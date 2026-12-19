@@ -15,6 +15,7 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
     date: "2026-12-18",
     items: [
       "Autopilot now reuses a Miva pull made within the last hour instead of pulling again for every vendor file.",
+      "Home and Miva Catalog dropdowns now show who added each file: Autopilot (automatic) or the person who uploaded or pulled it.",
       "Clear Data: new Dropdown history card (admins). Choose how many days of files the Home and Miva Catalog dropdowns show (default 30). Nothing is deleted.",
       "Clear Data: new Automatic clean-up card (admins). Check Run History and/or Miva Catalog, choose how many days to keep, and old data is cleared for you every night. Nothing runs until you check a box and Save.",
     ],

@@ -74,6 +74,8 @@ export interface FileRecord {
   sourceSite: "development" | "live" | null;
   /** Which parser version read this vendor file at upload (e.g. "v2"), for vendors with versioned parsers (see vendor/parserVersions.ts). Null for every other file and for files uploaded before versioning existed. */
   parserVersion: string | null;
+  /** User id of whoever uploaded or pulled the file (the Autopilot service user for automatic ones). */
+  uploadedBy: string | null;
 }
 
 export interface InsertFileInput {

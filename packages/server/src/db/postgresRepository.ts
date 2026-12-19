@@ -1359,6 +1359,7 @@ function mapFileRow(row: Record<string, unknown>): FileRecord {
     vendorKey: (row.vendor_key as string | null) ?? null,
     sourceSite: (row.source_site as "development" | "live" | null) ?? null,
     parserVersion: (row.parser_version as string | null) ?? null,
+    uploadedBy: (row.uploaded_by as string | null) ?? null,
   };
 }
 

@@ -845,7 +845,7 @@ export default function CatalogPage() {
               {visibleFiles.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.originalFilename} ({f.rowCount} rows, {formatEastern(f.uploadedAt)}
-                  {f.sourceSite ? ` · ${f.sourceSite === "live" ? "Live" : "Dev"}` : ""})
+                  {f.sourceSite ? ` · ${f.sourceSite === "live" ? "Live" : "Dev"}` : ""}{f.uploadedByLabel ? ` · ${f.uploadedByLabel}` : ""})
                 </option>
               ))}
             </select>

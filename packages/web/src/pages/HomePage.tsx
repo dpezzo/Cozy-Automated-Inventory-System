@@ -469,7 +469,7 @@ export default function HomePage() {
               {vendorFiles.map((f) => (
                 <option key={f.id} value={f.id}>
                   {vendorLabelForFile(f, vendors)} — {f.originalFilename} (
-                  {f.rowCount} rows, {formatEastern(f.uploadedAt)})
+                  {f.rowCount} rows, {formatEastern(f.uploadedAt)}{f.uploadedByLabel ? ` · ${f.uploadedByLabel}` : ""})
                 </option>
               ))}
             </select>
@@ -482,7 +482,7 @@ export default function HomePage() {
               {visibleMivaFiles.map((f) => (
                 <option key={f.id} value={f.id}>
                   {f.originalFilename} ({f.rowCount} rows, {formatEastern(f.uploadedAt)}
-                  {f.sourceSite ? ` · ${f.sourceSite === "live" ? "Live" : "Dev"}` : ""})
+                  {f.sourceSite ? ` · ${f.sourceSite === "live" ? "Live" : "Dev"}` : ""}{f.uploadedByLabel ? ` · ${f.uploadedByLabel}` : ""})
                 </option>
               ))}
             </select>

@@ -11,6 +11,7 @@ Cale wanted one Miva pull shared by vendor files that arrive close together, and
 - `miva/snapshotReuse.ts`: autopilot and scheduled-download runs reuse the newest API pull of the active Miva store if it is under 60 minutes old, otherwise pull fresh. The manual Pull buttons always pull.
 - `domain/pickerHistory.ts` + `GET/PUT /api/admin/picker-history` (logged as `PICKER_HISTORY_UPDATED`): days of history shown in the Home vendor-file and Miva snapshot dropdowns and the Miva Catalog snapshot dropdown. Default 30. Display only, nothing is deleted. Settings > Clear Data, new "Dropdown history" card.
 - `listFiles(kind, since)` and `GET /api/files?recent=1`: a date window replaces the old latest-50 cap for those dropdowns (the cap could hide days of pulls). Tests added.
+- Dropdowns now end each entry with who did it: "Autopilot" (mailbox or scheduled download) or the person's name. `FileRecord.uploadedBy` is read from `files.uploaded_by`; `GET /api/files` adds `uploadedByLabel`.
 
 ## 2026-12-18 - Automatic nightly clean-up of old data
 

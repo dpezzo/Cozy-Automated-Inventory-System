@@ -234,7 +234,14 @@ router.get(
     // recent=1: only the dropdown window (Settings > Clear Data > Dropdown history), not the latest-50 cap.
     const since = req.query.recent === "1" ? await pickerHistoryCutoff() : undefined;
     const files = await getRepository().listFiles(kind, since);
-    res.json(files);
+    const users = new Map((await getRepository().listUsers()).map((u) => [u.id, u]));
+    // "Autopilot" = the mailbox / scheduled download; anyone else is a person doing it by hand.
+    const labelFor = (id: string | null) => {
+      const u = id ? users.get(id) : undefined;
+      if (!u) return null;
+      return u.email === "autopilot@service.invalid" ? "Autopilot" : (u.displayName ?? u.email.split("@")[0]);
+    };
+    res.json(files.map((f) => ({ ...f, uploadedByLabel: labelFor(f.uploadedBy) })));
   }),
 );
 

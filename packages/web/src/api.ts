@@ -434,6 +434,8 @@ export interface FileRecord {
   sourceSite: "development" | "live" | null;
   /** Parser version that read this vendor file at upload (e.g. "v2"); null for vendors with a single parser and for older files. */
   parserVersion: string | null;
+  /** "Autopilot" for automatic pulls and uploads, otherwise the person (name or email) who did it. */
+  uploadedByLabel?: string | null;
 }
 
 export interface GenericCsvColumnMapping {
