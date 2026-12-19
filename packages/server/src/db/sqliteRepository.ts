@@ -348,6 +348,7 @@ export class SqliteRepository implements Repository {
       createdAt,
       closedAt: null,
       parserVersion: null,
+      createdBy: input.createdBy,
     };
   }
 
@@ -1514,6 +1515,7 @@ function mapRunRow(row: Record<string, unknown>): RunRecord {
     createdAt: row.created_at as string,
     closedAt: (row.closed_at as string | null) ?? null,
     parserVersion: (row.parser_version as string | null) ?? null,
+    createdBy: (row.created_by as string | null) ?? null,
   };
 }
 

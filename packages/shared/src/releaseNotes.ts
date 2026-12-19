@@ -12,6 +12,12 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-19",
+    items: [
+      "Run History has a new Started by column, and each run page shows it too: Autopilot for automatic runs, or the person who started it.",
+    ],
+  },
+  {
     date: "2026-12-18",
     items: [
       "Autopilot now reuses a Miva pull made within the last hour instead of pulling again for every vendor file.",

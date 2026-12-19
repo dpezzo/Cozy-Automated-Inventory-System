@@ -630,6 +630,7 @@ export default function RunReviewPage() {
             <strong>{vendorLabelForRuleId(run.ruleId)}</strong>
           </span>
           <span>{run.runDate}</span>
+          {run.createdByLabel && <span title="Who started this run: Autopilot (automatic) or a person">Started by {run.createdByLabel}</span>}
           <span title="Which version of the vendor's file parser read this run's file. v1 for vendors with a single parser and for files uploaded before versions were recorded.">
             Parser {run.parserVersion ?? "v1"}
           </span>

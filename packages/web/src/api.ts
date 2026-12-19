@@ -525,6 +525,8 @@ export interface RunRecord {
   closedAt: string | null;
   /** Parser version that read this run's vendor file; null when the vendor has a single parser or the file predates versioning. */
   parserVersion: string | null;
+  /** "Autopilot" for automatic runs, otherwise the person who started the run. */
+  createdByLabel?: string | null;
 }
 
 export interface RunSummary {

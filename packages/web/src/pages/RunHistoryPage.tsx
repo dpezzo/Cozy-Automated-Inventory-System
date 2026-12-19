@@ -20,6 +20,7 @@ const COL_ID = 100;
 const COL_STATUS = 200;
 const COL_VENDOR = 180;
 const COL_PARSER = 80;
+const COL_BY = 110;
 
 export default function RunHistoryPage() {
   const [runs, setRuns] = useState<RunRecord[]>([]);
@@ -121,6 +122,7 @@ export default function RunHistoryPage() {
               <col style={{ width: COL_ID }} />
               <col style={{ width: COL_STATUS }} />
               <col style={{ width: COL_VENDOR }} />
+              <col style={{ width: COL_BY }} />
               <col style={{ width: COL_PARSER }} />
               <col />
               <col style={{ width: COL_ID }} />
@@ -132,6 +134,7 @@ export default function RunHistoryPage() {
                 <th>Run ID</th>
                 <th>Status</th>
                 <th>Vendor</th>
+                <th title="Autopilot = started automatically from the mailbox or a scheduled download. A name = that person started it by hand.">Started by</th>
                 <th title="Which version of the vendor's file parser read this run's file. v1 for vendors with a single parser and for files uploaded before versions were recorded.">File parser</th>
                 <th title="A fingerprint of the vendor's settings (thresholds, matching strategy, brands) when the run was made. It changes whenever those settings change. Only relevant for debugging, safe to ignore day to day.">
                   Settings ID
@@ -143,7 +146,7 @@ export default function RunHistoryPage() {
             <tbody>
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={8} style={{ color: "var(--muted)" }}>
+                  <td colSpan={9} style={{ color: "var(--muted)" }}>
                     {runs.length === 0 ? "No runs yet -- start one from the Home page." : "No runs match your search."}
                   </td>
                 </tr>
@@ -167,6 +170,7 @@ export default function RunHistoryPage() {
                       </span>
                     </td>
                     <td title={vendorLabelForRuleId(r.ruleId)}>{vendorLabelForRuleId(r.ruleId)}</td>
+                    <td>{r.createdByLabel ?? ""}</td>
                     <td>{r.parserVersion ?? "v1"}</td>
                     <td title={r.ruleConfigHash}>
                       {r.ruleConfigHash.slice(0, 10)}

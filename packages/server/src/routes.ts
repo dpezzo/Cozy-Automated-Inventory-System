@@ -53,6 +53,7 @@ import { uploadDevResetReferenceFile, resetDevSiteProducts } from "./miva/devRes
 import { listUsers, createUser, updateUser, deactivateUser } from "./domain/userService";
 import { previewClearData, clearData } from "./domain/adminService";
 import { getAutoPurgeStatus, setAutoPurgeSettings } from "./domain/autoPurge";
+import { actorLabeler } from "./domain/actorLabel";
 import { getPickerHistoryDays, setPickerHistoryDays, pickerHistoryCutoff } from "./domain/pickerHistory";
 import {
   listVendorConfigs,
@@ -234,14 +235,8 @@ router.get(
     // recent=1: only the dropdown window (Settings > Clear Data > Dropdown history), not the latest-50 cap.
     const since = req.query.recent === "1" ? await pickerHistoryCutoff() : undefined;
     const files = await getRepository().listFiles(kind, since);
-    const users = new Map((await getRepository().listUsers()).map((u) => [u.id, u]));
-    // "Autopilot" = the mailbox / scheduled download; anyone else is a person doing it by hand.
-    const labelFor = (id: string | null) => {
-      const u = id ? users.get(id) : undefined;
-      if (!u) return null;
-      return u.email === "autopilot@service.invalid" ? "Autopilot" : (u.displayName ?? u.email.split("@")[0]);
-    };
-    res.json(files.map((f) => ({ ...f, uploadedByLabel: labelFor(f.uploadedBy) })));
+    const label = await actorLabeler();
+    res.json(files.map((f) => ({ ...f, uploadedByLabel: label(f.uploadedBy) })));
   }),
 );
 
@@ -478,7 +473,8 @@ router.get(
 router.get(
   "/runs",
   asyncHandler(async (_req, res) => {
-    res.json(await getRepository().listRuns());
+    const label = await actorLabeler();
+    res.json((await getRepository().listRuns()).map((r) => ({ ...r, createdByLabel: label(r.createdBy) })));
   }),
 );
 
@@ -546,7 +542,7 @@ router.get(
     const run = await getRepository().findRunById(req.params.id!);
     if (!run) throw new NotFoundError("Run not found.");
     const summary = run.status === "ready" ? await getRunSummary(run.id) : null;
-    res.json({ run, summary });
+    res.json({ run: { ...run, createdByLabel: (await actorLabeler())(run.createdBy) }, summary });
   }),
 );
 

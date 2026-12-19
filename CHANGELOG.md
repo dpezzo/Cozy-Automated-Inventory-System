@@ -2,6 +2,15 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-19 - Run History shows who started each run
+
+### Why
+Cale wanted to tell at a glance whether a run came from Autopilot or was started by a person.
+
+### Added
+- `RunRecord.createdBy` (read from `runs.created_by`, both databases). `GET /api/runs` and `GET /api/runs/:id` add `createdByLabel`: "Autopilot" or the person's name. New shared helper `domain/actorLabel.ts`, now also used by the dropdown file labels.
+- Run History: new "Started by" column. Run page: "Started by ..." in the header row.
+
 ## 2026-12-18 - Miva pull reused within an hour; dropdown history window
 
 ### Why

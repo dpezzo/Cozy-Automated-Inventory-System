@@ -1397,6 +1397,7 @@ function mapRunRow(row: Record<string, unknown>): RunRecord {
     createdAt: (row.created_at as Date).toISOString(),
     closedAt: row.closed_at ? (row.closed_at as Date).toISOString() : null,
     parserVersion: (row.parser_version as string | null) ?? null,
+    createdBy: (row.created_by as string | null) ?? null,
   };
 }
 

@@ -221,6 +221,8 @@ export interface RunRecord {
   closedAt: string | null;
   /** Parser version that read the run's vendor file (from the file record); null for vendors without versioned parsers and for files stored before versioning existed. Filled by listRuns/findRunById only. */
   parserVersion: string | null;
+  /** User id who created the run (the Autopilot service user for automatic runs). */
+  createdBy: string | null;
 }
 
 export interface InsertRunInput {
