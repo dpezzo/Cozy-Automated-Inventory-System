@@ -1,7 +1,4 @@
 import { createHmac } from "node:crypto";
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { getRepository } from "../db";
 import type { MivaActiveSite } from "../db";
 
@@ -40,31 +37,7 @@ interface SiteEnvVars {
   basicAuthPassword: string | undefined;
 }
 
-/**
- * Credentials live once, in C:\Users\<you>\.miva\ (cozy.json / cozy-dev.json), shared by every project. When that file
- * exists it is used instead of the MIVA_* variables in .env. Skipped under test runs so the tests keep controlling the
- * environment. Returns undefined if the file is missing or unreadable, which falls back to the .env variables.
- */
-function readCentralCredentials(site: MivaActiveSite): SiteEnvVars | undefined {
-  if (process.env.NODE_ENV === "test") return undefined;
-  try {
-    const j = JSON.parse(readFileSync(join(homedir(), ".miva", site === "live" ? "cozy.json" : "cozy-dev.json"), "utf8"));
-    return {
-      storeUrl: j.endpoint,
-      storeCode: j.store_code,
-      apiToken: j.token,
-      signingKey: j.signing_key,
-      basicAuthUser: j.http_user,
-      basicAuthPassword: j.http_password,
-    };
-  } catch {
-    return undefined;
-  }
-}
-
 function readSiteEnvVars(site: MivaActiveSite): SiteEnvVars {
-  const central = readCentralCredentials(site);
-  if (central) return central;
   const suffix = envSuffix(site);
   return {
     storeUrl: process.env[`MIVA_STORE_URL${suffix}`],
