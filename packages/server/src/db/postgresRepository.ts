@@ -211,10 +211,19 @@ export class PostgresRepository implements Repository {
     return mapFileRow(rows[0]);
   }
 
-  async listFiles(kind?: FileKind): Promise<FileRecord[]> {
-    const { rows } = kind
-      ? await this.getPool().query("SELECT * FROM files WHERE kind = $1 ORDER BY uploaded_at DESC LIMIT 50", [kind])
-      : await this.getPool().query("SELECT * FROM files ORDER BY uploaded_at DESC LIMIT 50");
+  async listFiles(kind?: FileKind, since?: string): Promise<FileRecord[]> {
+    const where: string[] = [];
+    const args: string[] = [];
+    if (kind) {
+      args.push(kind);
+      where.push(`kind = $${args.length}`);
+    }
+    if (since) {
+      args.push(since);
+      where.push(`uploaded_at >= $${args.length}`);
+    }
+    const sql = `SELECT * FROM files${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY uploaded_at DESC LIMIT ${since ? 1000 : 50}`;
+    const { rows } = await this.getPool().query(sql, args);
     return rows.map(mapFileRow);
   }
 

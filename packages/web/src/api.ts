@@ -143,9 +143,14 @@ export const api = {
     }),
 
   listFiles: (kind?: string) => request<FileRecord[]>(`/files${kind ? `?kind=${kind}` : ""}`),
+  /** Dropdown version: only files inside the Dropdown history window (Settings > Clear Data). */
+  listRecentFiles: (kind: string) => request<FileRecord[]>(`/files?kind=${kind}&recent=1`),
+  getPickerHistory: () => request<{ days: number }>("/admin/picker-history"),
+  setPickerHistory: (days: number) =>
+    request<{ days: number }>("/admin/picker-history", { method: "PUT", body: JSON.stringify({ days }) }),
   /** Every uploaded/pulled file across all vendor FileKinds, newest first -- what Step 3's vendor-file dropdown lists. */
   listVendorFiles: async (): Promise<FileRecord[]> => {
-    const perVendor = await Promise.all(VENDOR_FILE_KINDS.map((kind) => request<FileRecord[]>(`/files?kind=${kind}`)));
+    const perVendor = await Promise.all(VENDOR_FILE_KINDS.map((kind) => request<FileRecord[]>(`/files?kind=${kind}&recent=1`)));
     return perVendor.flat().sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
   },
   uploadFile: async (file: File, kind: string, confirmDuplicate = false) => {

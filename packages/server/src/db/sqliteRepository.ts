@@ -299,14 +299,19 @@ export class SqliteRepository implements Repository {
     return row ? mapFileRow(row) : null;
   }
 
-  async listFiles(kind?: FileKind): Promise<FileRecord[]> {
-    const rows = kind
-      ? (this.conn().prepare("SELECT * FROM files WHERE kind = ? ORDER BY uploaded_at DESC LIMIT 50").all(kind) as Record<
-          string,
-          unknown
-        >[])
-      : (this.conn().prepare("SELECT * FROM files ORDER BY uploaded_at DESC LIMIT 50").all() as Record<string, unknown>[]);
-    return rows.map(mapFileRow);
+  async listFiles(kind?: FileKind, since?: string): Promise<FileRecord[]> {
+    const where: string[] = [];
+    const args: string[] = [];
+    if (kind) {
+      where.push("kind = ?");
+      args.push(kind);
+    }
+    if (since) {
+      where.push("uploaded_at >= ?");
+      args.push(since);
+    }
+    const sql = `SELECT * FROM files${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY uploaded_at DESC LIMIT ${since ? 1000 : 50}`;
+    return (this.conn().prepare(sql).all(...args) as Record<string, unknown>[]).map(mapFileRow);
   }
 
   // ---------- Runs ----------

@@ -4,7 +4,7 @@ import { detectVendorFile } from "../vendor/vendorFileRegistry";
 import { uploadVendorFileAutoDetect, type UploadResult } from "../domain/uploadService";
 import { createRun } from "../domain/runService";
 import { DISCONTINUED_LIST_VENDOR_KEY } from "../domain/discontinuedListService";
-import { pullMivaSnapshotFromApi } from "../miva/mivaProducts";
+import { pullMivaSnapshotUnlessRecent } from "../miva/snapshotReuse";
 import { ValidationError } from "../errors";
 import { countCarriedRows, evaluateBrake, type BrakeResult } from "./brake";
 import type { InboundMessage } from "./inbox";
@@ -30,7 +30,7 @@ export interface ProcessDeps {
 }
 
 export const defaultProcessDeps: ProcessDeps = {
-  pullSnapshot: pullMivaSnapshotFromApi,
+  pullSnapshot: pullMivaSnapshotUnlessRecent,
   report: sendAutopilotReport,
   getMivaSite: () => getRepository().getMivaActiveSite(),
 };

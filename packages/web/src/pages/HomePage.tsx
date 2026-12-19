@@ -317,7 +317,7 @@ export default function HomePage() {
   async function refresh() {
     const [vf, mv, r, b, vendorList] = await Promise.all([
       api.listVendorFiles(),
-      api.listFiles("miva_snapshot"),
+      api.listRecentFiles("miva_snapshot"),
       api.listRuns(),
       api.listBatches(),
       api.listVendorSummaries(),

@@ -66,7 +66,8 @@ export interface Repository {
   insertFile(input: InsertFileInput): Promise<FileRecord>;
   findFileByChecksum(kind: FileKind, checksum: string): Promise<FileRecord | null>;
   findFileById(id: string): Promise<FileRecord | null>;
-  listFiles(kind?: FileKind): Promise<FileRecord[]>;
+  /** Newest first. Without `since` it is the latest 50; with `since` (ISO time) it is everything uploaded at or after it, up to 1000. */
+  listFiles(kind?: FileKind, since?: string): Promise<FileRecord[]>;
 
   // Runs
   insertRun(input: InsertRunInput): Promise<RunRecord>;

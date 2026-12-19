@@ -53,6 +53,7 @@ import { uploadDevResetReferenceFile, resetDevSiteProducts } from "./miva/devRes
 import { listUsers, createUser, updateUser, deactivateUser } from "./domain/userService";
 import { previewClearData, clearData } from "./domain/adminService";
 import { getAutoPurgeStatus, setAutoPurgeSettings } from "./domain/autoPurge";
+import { getPickerHistoryDays, setPickerHistoryDays, pickerHistoryCutoff } from "./domain/pickerHistory";
 import {
   listVendorConfigs,
   listVendorConfigSummaries,
@@ -230,7 +231,9 @@ router.get(
   "/files",
   asyncHandler(async (req, res) => {
     const kind = req.query.kind as FileKind | undefined;
-    const files = await getRepository().listFiles(kind);
+    // recent=1: only the dropdown window (Settings > Clear Data > Dropdown history), not the latest-50 cap.
+    const since = req.query.recent === "1" ? await pickerHistoryCutoff() : undefined;
+    const files = await getRepository().listFiles(kind, since);
     res.json(files);
   }),
 );
@@ -924,6 +927,30 @@ router.put(
       details: { ...settings },
     });
     res.json(await getAutoPurgeStatus());
+  }),
+);
+
+router.get(
+  "/admin/picker-history",
+  requireAdmin,
+  asyncHandler(async (_req, res) => {
+    res.json({ days: await getPickerHistoryDays() });
+  }),
+);
+
+router.put(
+  "/admin/picker-history",
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const days = await setPickerHistoryDays(req.body);
+    await getRepository().insertAuditLog({
+      actorId: req.session.userId!,
+      action: "PICKER_HISTORY_UPDATED",
+      entityType: "system",
+      entityId: null,
+      details: { days },
+    });
+    res.json({ days });
   }),
 );
 

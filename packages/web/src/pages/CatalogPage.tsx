@@ -331,7 +331,7 @@ export default function CatalogPage() {
   }, []);
 
   function loadFiles(selectId?: string, site: "development" | "live" | null = activeSite) {
-    api.listFiles("miva_snapshot").then((f) => {
+    api.listRecentFiles("miva_snapshot").then((f) => {
       setFiles(f);
       const visible = f.filter((file) => file.sourceSite === null || file.sourceSite === site);
       if (selectId) setSelectedFile(selectId);

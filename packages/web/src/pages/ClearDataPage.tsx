@@ -287,6 +287,62 @@ function AutoCleanupCard() {
   );
 }
 
+function DropdownHistoryCard() {
+  const [days, setDays] = useState("30");
+  const [loaded, setLoaded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .getPickerHistory()
+      .then((r) => {
+        setDays(String(r.days));
+        setLoaded(true);
+      })
+      .catch((err) => setError(err instanceof ApiRequestError ? err.body.message : "Failed to load the setting."));
+  }, []);
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const r = await api.setPickerHistory(Number(days));
+      setDays(String(r.days));
+      setMessage("Saved.");
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof ApiRequestError ? err.body.message : "Failed to save.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h3>Dropdown history</h3>
+      <p style={{ fontSize: 13, color: "var(--muted)" }}>
+        How far back the file dropdowns reach: the vendor inventory file and Miva snapshot dropdowns on Home, and the
+        snapshot dropdown on the Miva Catalog page. This only shortens the lists. Nothing is deleted; use Automatic
+        clean-up for that.
+      </p>
+      {error && <ErrorBanner message={error} />}
+      <label>
+        Show files from the last{" "}
+        <input type="number" min={1} value={days} onChange={(e) => setDays(e.target.value)} style={{ width: 80 }} /> days
+      </label>
+      <div className="toolbar" style={{ marginTop: 12 }}>
+        <button onClick={save} disabled={saving || !loaded}>
+          {saving ? "Saving..." : "Save"}
+        </button>
+        {message && <span style={{ marginLeft: 12, fontSize: 13, color: "var(--muted)" }}>{message}</span>}
+      </div>
+    </div>
+  );
+}
+
 export default function ClearDataPage() {
   const { user } = useAuth();
   const [mode, setMode] = useState<"all" | "select">("select");
@@ -474,6 +530,7 @@ export default function ClearDataPage() {
       )}
 
       {user?.role === "admin" && <AutoCleanupCard />}
+      {user?.role === "admin" && <DropdownHistoryCard />}
       {user?.role === "admin" && <AlertThresholdEditor stats={stats} onSaved={setStats} />}
     </div>
   );
