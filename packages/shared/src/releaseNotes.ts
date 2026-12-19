@@ -12,6 +12,12 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-18",
+    items: [
+      "Clear Data: new Automatic clean-up card (admins). Check Run History and/or Miva Catalog, choose how many days to keep, and old data is cleared for you every night. Nothing runs until you check a box and Save.",
+    ],
+  },
+  {
     date: "2026-12-16",
     items: [
       "Autopilot: once an email has been handled, it's moved out of the hubinventory inbox into a Gmail label: Hub/Processed, Hub/Needs attention, or Hub/Ignored. Nothing is deleted.",

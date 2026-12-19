@@ -78,6 +78,21 @@ describe("adminService", () => {
     expect(result).toBe(RESULT);
   });
 
+  it("an automatic clear is logged as the system (no actor) under its own action name", async () => {
+    clearDataRepo.mockResolvedValue(RESULT);
+
+    const { clearData } = await import("./adminService");
+    await clearData(RUN_HISTORY_SCOPE, null, true);
+
+    expect(insertAuditLog).toHaveBeenCalledWith(
+      expect.objectContaining({
+        actorId: null,
+        action: "DATA_CLEARED_AUTOMATIC",
+        details: expect.objectContaining({ automatic: true, runs: 2 }),
+      }),
+    );
+  });
+
   it("still records the audit log even if a file is already missing on disk", async () => {
     clearDataRepo.mockResolvedValue(RESULT);
     deleteStoredFile.mockImplementation((path: string) => {

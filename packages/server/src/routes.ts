@@ -52,6 +52,7 @@ import { pushBatchToMiva, resolveMivaPushEnvironment } from "./miva/mivaApiPush"
 import { uploadDevResetReferenceFile, resetDevSiteProducts } from "./miva/devReset";
 import { listUsers, createUser, updateUser, deactivateUser } from "./domain/userService";
 import { previewClearData, clearData } from "./domain/adminService";
+import { getAutoPurgeStatus, setAutoPurgeSettings } from "./domain/autoPurge";
 import {
   listVendorConfigs,
   listVendorConfigSummaries,
@@ -897,6 +898,32 @@ router.delete(
       entityId: null,
     });
     res.json(await getRepository().getDataStats());
+  }),
+);
+
+// ---------- Admin: automatic clean-up of old data (admin only) ----------
+
+router.get(
+  "/admin/auto-purge",
+  requireAdmin,
+  asyncHandler(async (_req, res) => {
+    res.json(await getAutoPurgeStatus());
+  }),
+);
+
+router.put(
+  "/admin/auto-purge",
+  requireAdmin,
+  asyncHandler(async (req, res) => {
+    const settings = await setAutoPurgeSettings(req.body);
+    await getRepository().insertAuditLog({
+      actorId: req.session.userId!,
+      action: "AUTO_PURGE_SETTINGS_UPDATED",
+      entityType: "system",
+      entityId: null,
+      details: { ...settings },
+    });
+    res.json(await getAutoPurgeStatus());
   }),
 );
 

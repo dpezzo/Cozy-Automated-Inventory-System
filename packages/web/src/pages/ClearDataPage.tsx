@@ -1,10 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Trash2, CheckCircle2, AlertTriangle } from "lucide-react";
-import { api, ApiRequestError, type ClearDataCounts, type ClearDataResult, type ClearDataScope, type DataStats } from "../api";
+import {
+  api,
+  ApiRequestError,
+  type AutoPurgeStatus,
+  type ClearDataCounts,
+  type ClearDataResult,
+  type ClearDataScope,
+  type DataStats,
+} from "../api";
 import { InstructionsCard } from "../components/InstructionsCard";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { formatBytes } from "../lib/format";
+import { formatBytes, formatEastern } from "../lib/format";
 import { useAuth } from "../AuthContext";
 
 const CONFIRM_PHRASE = "DELETE";
@@ -152,6 +160,128 @@ function AlertThresholdEditor({ stats, onSaved }: { stats: DataStats | null; onS
           {resetting ? "Resetting..." : "Reset to default"}
         </button>
         {message && <span style={{ marginLeft: 12, fontSize: 13, color: "var(--muted)" }}>{message}</span>}
+      </div>
+    </div>
+  );
+}
+
+function AutoCleanupCard() {
+  const [status, setStatus] = useState<AutoPurgeStatus | null>(null);
+  const [runHistory, setRunHistory] = useState(false);
+  const [runHistoryDays, setRunHistoryDays] = useState("14");
+  const [catalog, setCatalog] = useState(false);
+  const [catalogDays, setCatalogDays] = useState("30");
+  const [time, setTime] = useState("03:00");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  function load(next: AutoPurgeStatus) {
+    setStatus(next);
+    setRunHistory(next.settings.runHistory);
+    setRunHistoryDays(String(next.settings.runHistoryDays));
+    setCatalog(next.settings.catalog);
+    setCatalogDays(String(next.settings.catalogDays));
+    setTime(next.settings.time);
+  }
+
+  useEffect(() => {
+    api
+      .getAutoPurge()
+      .then(load)
+      .catch((err) => setError(err instanceof ApiRequestError ? err.body.message : "Failed to load the automatic clean-up settings."));
+  }, []);
+
+  async function save() {
+    setSaving(true);
+    setError(null);
+    setMessage(null);
+    try {
+      load(
+        await api.setAutoPurge({
+          runHistory,
+          runHistoryDays: Number(runHistoryDays),
+          catalog,
+          catalogDays: Number(catalogDays),
+          time,
+        }),
+      );
+      setMessage("Saved.");
+    } catch (err) {
+      console.error(err);
+      setError(err instanceof ApiRequestError ? err.body.message : "Failed to save.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const last = status?.lastRun;
+  const anyChecked = runHistory || catalog;
+
+  return (
+    <div className="card">
+      <h3>Automatic clean-up</h3>
+      <p style={{ fontSize: 13, color: "var(--muted)" }}>
+        Deletes old data for you once a night, so nobody has to run Clear Data by hand. Only what is checked below is
+        cleared, and only data older than the number of days you set. It never touches the activity log, users or
+        vendor settings, and every automatic clean-up is recorded in the activity log. Nothing is deleted until you
+        check a box and save.
+      </p>
+      {error && <ErrorBanner message={error} />}
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <label>
+          <input type="checkbox" checked={runHistory} onChange={(e) => setRunHistory(e.target.checked)} /> Run History,
+          keep the last{" "}
+          <input
+            type="number"
+            min={7}
+            value={runHistoryDays}
+            onChange={(e) => setRunHistoryDays(e.target.value)}
+            style={{ width: 80 }}
+          />{" "}
+          days
+        </label>
+        <label>
+          <input type="checkbox" checked={catalog} onChange={(e) => setCatalog(e.target.checked)} /> Miva Catalog
+          snapshots, keep the last{" "}
+          <input
+            type="number"
+            min={7}
+            value={catalogDays}
+            onChange={(e) => setCatalogDays(e.target.value)}
+            style={{ width: 80 }}
+          />{" "}
+          days (a snapshot a kept run still uses is never deleted)
+        </label>
+        <label>
+          Run at <input type="time" value={time} onChange={(e) => setTime(e.target.value)} /> Eastern time
+        </label>
+      </div>
+      <div className="toolbar" style={{ marginTop: 12 }}>
+        <button onClick={save} disabled={saving || !status}>
+          {saving ? "Saving..." : "Save"}
+        </button>
+        {message && <span style={{ marginLeft: 12, fontSize: 13, color: "var(--muted)" }}>{message}</span>}
+      </div>
+      <div style={{ marginTop: 12, fontSize: 13, color: "var(--muted)" }}>
+        {!status ? (
+          "Loading..."
+        ) : !status.settings.runHistory && !status.settings.catalog ? (
+          anyChecked ? "Click Save to switch it on." : "Automatic clean-up is off."
+        ) : status.preview ? (
+          <>
+            If it ran right now it would delete {status.preview.runs.toLocaleString()} runs,{" "}
+            {status.preview.reconciliationRows.toLocaleString()} reconciliation rows and {status.preview.files.toLocaleString()}{" "}
+            files ({formatBytes(status.preview.totalFileBytes)}). Next run: tonight at {status.settings.time} Eastern.
+          </>
+        ) : null}
+        <div>
+          {last
+            ? last.error
+              ? `Last run ${formatEastern(last.at)} failed: ${last.error}`
+              : `Last run ${formatEastern(last.at)}: deleted ${last.counts?.runs.toLocaleString() ?? 0} runs and ${last.counts?.files.toLocaleString() ?? 0} files (${formatBytes(last.counts?.totalFileBytes ?? 0)}).`
+            : "It has not run yet."}
+        </div>
       </div>
     </div>
   );
@@ -343,6 +473,7 @@ export default function ClearDataPage() {
         </div>
       )}
 
+      {user?.role === "admin" && <AutoCleanupCard />}
       {user?.role === "admin" && <AlertThresholdEditor stats={stats} onSaved={setStats} />}
     </div>
   );

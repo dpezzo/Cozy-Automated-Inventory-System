@@ -15,7 +15,7 @@ export async function previewClearData(scope: ClearDataScope): Promise<ClearData
  * even when the activityLog scope just wiped the table it's about to be
  * written back into, so a clear always leaves at least one record of itself.
  */
-export async function clearData(scope: ClearDataScope, actorId: string): Promise<ClearDataResult> {
+export async function clearData(scope: ClearDataScope, actorId: string | null, automatic = false): Promise<ClearDataResult> {
   const repo = getRepository();
   const result = await repo.clearData(scope);
 
@@ -25,10 +25,11 @@ export async function clearData(scope: ClearDataScope, actorId: string): Promise
 
   await repo.insertAuditLog({
     actorId,
-    action: "DATA_CLEARED",
+    action: automatic ? "DATA_CLEARED_AUTOMATIC" : "DATA_CLEARED",
     entityType: "system",
     entityId: null,
     details: {
+      ...(automatic ? { automatic: true } : {}),
       scope,
       runs: result.runs,
       batches: result.batches,

@@ -1004,9 +1004,13 @@ export class SqliteRepository implements Repository {
       }
 
       if (scope.catalog) {
-        const catalogRows = db
-          .prepare(`SELECT id FROM files WHERE kind IN ('miva_snapshot', 'post_import_snapshot')`)
-          .all() as { id: string }[];
+        const catalogRows = (
+          scope.catalogBeforeDate
+            ? db
+                .prepare(`SELECT id FROM files WHERE kind IN ('miva_snapshot', 'post_import_snapshot') AND uploaded_at < ?`)
+                .all(scope.catalogBeforeDate)
+            : db.prepare(`SELECT id FROM files WHERE kind IN ('miva_snapshot', 'post_import_snapshot')`).all()
+        ) as { id: string }[];
         for (const r of catalogRows) candidateFileIds.add(r.id);
       }
 

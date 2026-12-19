@@ -89,6 +89,10 @@ export const api = {
   clearData: (scope: ClearDataScope) =>
     request<ClearDataResult>("/admin/clear-data", { method: "POST", body: JSON.stringify({ scope, confirm: true }) }),
 
+  getAutoPurge: () => request<AutoPurgeStatus>("/admin/auto-purge"),
+  setAutoPurge: (settings: AutoPurgeSettings) =>
+    request<AutoPurgeStatus>("/admin/auto-purge", { method: "PUT", body: JSON.stringify(settings) }),
+
   getDataStats: () => request<DataStats>("/data-stats"),
   setDataSizeAlertThresholds: (thresholds: DataSizeAlertThresholds) =>
     request<DataStats>("/admin/data-size-alert-thresholds", { method: "PUT", body: JSON.stringify(thresholds) }),
@@ -640,6 +644,22 @@ export interface ClearDataCounts {
 
 export interface ClearDataResult extends ClearDataCounts {
   deletedFileStoragePaths: string[];
+}
+
+export interface AutoPurgeSettings {
+  runHistory: boolean;
+  runHistoryDays: number;
+  catalog: boolean;
+  catalogDays: number;
+  /** Eastern time, 24-hour HH:MM. */
+  time: string;
+}
+
+export interface AutoPurgeStatus {
+  settings: AutoPurgeSettings;
+  /** What the next run would delete if it ran right now; null when nothing is checked. */
+  preview: ClearDataCounts | null;
+  lastRun: { at: string; counts: ClearDataCounts | null; error: string | null } | null;
 }
 
 /** One product on a vendor's Discontinued List: from a discontinued-items file (Olliix) or flagged by the vendor's own inventory file (Gobi, status columns). revivedAt is set when someone chose "Bring back". */

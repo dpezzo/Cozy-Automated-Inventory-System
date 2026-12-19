@@ -373,6 +373,8 @@ export interface ClearDataScope {
   runHistoryBeforeDate: string | null;
   /** Miva catalog snapshot files (kind miva_snapshot/post_import_snapshot) not referenced by anything still being kept. */
   catalog: boolean;
+  /** Only applies when catalog is true. When set, only catalog files uploaded before this date are cleared; omitted or null clears every unreferenced catalog file (the manual Clear Data page). */
+  catalogBeforeDate?: string | null;
   /** The admin-only audit_log table -- off by default everywhere in the UI since it's the app's own record of who cleared what; the clear action itself is always re-logged as the first entry afterward. */
   activityLog: boolean;
 }

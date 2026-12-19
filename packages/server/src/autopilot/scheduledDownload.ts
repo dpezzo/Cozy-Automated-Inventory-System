@@ -1,6 +1,7 @@
 import { getRepository, type AutopilotOutcome } from "../db";
 import { downloadVendorFile, type Fetcher } from "../domain/vendorDownloadService";
 import { isFeatureEnabled } from "../domain/featureFlags";
+import { easternNow } from "./easternTime";
 import { defaultProcessDeps, ensureAutopilotUser, findEarlierRun, reviewStoredFile, type ProcessDeps } from "./processMessage";
 import type { AutopilotReportData } from "./report";
 import { getAutopilotMode, getDownloadTime, listVendorAutopilotSettings, type VendorAutopilotSetting } from "./settings";
@@ -15,21 +16,6 @@ export const defaultDownloadDeps: DownloadDeps = { ...defaultProcessDeps, fetche
 
 const lastDayKey = (vendorKey: string) => `autopilot_vendor_download_last:${vendorKey}`;
 let running = false;
-
-/** Today's date (YYYY-MM-DD) and the time of day (HH:MM) in Eastern time, which is what the schedule is set in. */
-function easternNow(now: Date): { day: string; time: string } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return { day: `${get("year")}-${get("month")}-${get("day")}`, time: `${get("hour")}:${get("minute")}` };
-}
 
 /** Downloads one vendor's file, reviews it, and records what happened (which also lists it on the Autopilot page). */
 async function downloadAndReview(vendor: VendorAutopilotSetting, day: string, deps: DownloadDeps): Promise<void> {

@@ -2,6 +2,18 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-18 - Automatic nightly clean-up of old data
+
+### Why
+Cale was purging run history by hand every time the storage alert fired, using the default of everything older than two weeks.
+
+### Added
+- `domain/autoPurge.ts`: a nightly job (default 3:00 AM Eastern, checked every 10 minutes, once per Eastern day) that clears whatever is checked on the Clear Data page. Run History keeps the last N days (default 14) and Miva Catalog snapshots keep the last N days (default 30). Both boxes start unchecked, so nothing is deleted until an admin saves the settings. Days must be a whole number, 7 or more.
+- It calls the same `clearData` as the manual page, so the two cannot disagree. It never includes the activity log, users or vendor settings. Each run is written to the activity log as `DATA_CLEARED_AUTOMATIC` (no actor); a failure as `DATA_CLEARED_AUTOMATIC_FAILED`. The day is marked before deleting, so a failure never loops.
+- `ClearDataScope.catalogBeforeDate` (optional): limits the catalog category to snapshots uploaded before a date, in both SQLite and Postgres. The manual page does not set it, so manual behaviour is unchanged.
+- Clear Data page, admins only: "Automatic clean-up" card with the two checkboxes, days, run time, a live "if it ran right now it would delete..." preview, and the last run's result.
+- Routes `GET/PUT /api/admin/auto-purge` (settings changes are logged as `AUTO_PURGE_SETTINGS_UPDATED`). `autopilot/easternTime.ts` shared with the scheduled downloads. Tests added.
+
 ## 2026-12-16 - Autopilot files handled emails into Gmail labels
 
 ### Why

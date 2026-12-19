@@ -7,6 +7,7 @@ import { createSessionStore } from "./sessionStore";
 import { router, errorHandler } from "./routes";
 import { startAutopilotPoller } from "./autopilot/poller";
 import { startDownloadScheduler } from "./autopilot/scheduledDownload";
+import { startAutoPurgeScheduler } from "./domain/autoPurge";
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -97,12 +98,14 @@ async function main() {
 
   const autopilotPoller = startAutopilotPoller();
   const downloadScheduler = startDownloadScheduler();
+  const autoPurgeScheduler = startAutoPurgeScheduler();
 
   function shutdown() {
     // eslint-disable-next-line no-console
     console.log("Shutting down...");
     autopilotPoller?.stop();
     downloadScheduler.stop();
+    autoPurgeScheduler.stop();
     server.close(() => process.exit(0));
   }
   process.on("SIGINT", shutdown);

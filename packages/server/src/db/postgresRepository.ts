@@ -838,9 +838,12 @@ export class PostgresRepository implements Repository {
       }
 
       if (scope.catalog) {
-        const { rows: catalogRows } = await client.query(
-          "SELECT id FROM files WHERE kind IN ('miva_snapshot', 'post_import_snapshot')",
-        );
+        const { rows: catalogRows } = scope.catalogBeforeDate
+          ? await client.query(
+              "SELECT id FROM files WHERE kind IN ('miva_snapshot', 'post_import_snapshot') AND uploaded_at < $1",
+              [scope.catalogBeforeDate],
+            )
+          : await client.query("SELECT id FROM files WHERE kind IN ('miva_snapshot', 'post_import_snapshot')");
         for (const r of catalogRows) candidateFileIds.add(r.id);
       }
 
