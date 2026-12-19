@@ -619,6 +619,8 @@ export interface BatchRecord {
   importStatus: string;
   createdAt: string;
   rolledBackAt: string | null;
+  /** The person who generated the batch. */
+  createdByLabel?: string | null;
 }
 
 export interface DataSizeAlertThresholds {

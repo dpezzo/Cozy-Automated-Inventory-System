@@ -596,6 +596,7 @@ export class SqliteRepository implements Repository {
       importStatus: "GENERATED",
       createdAt,
       rolledBackAt: null,
+      createdBy: input.createdBy,
     };
   }
 
@@ -1530,6 +1531,7 @@ function mapBatchRow(row: Record<string, unknown>): BatchRecord {
     importStatus: row.import_status as string,
     createdAt: row.created_at as string,
     rolledBackAt: (row.rolled_back_at as string) ?? null,
+    createdBy: (row.created_by as string | null) ?? null,
   };
 }
 

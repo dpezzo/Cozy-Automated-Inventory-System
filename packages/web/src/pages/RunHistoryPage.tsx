@@ -226,6 +226,7 @@ export default function RunHistoryPage() {
               <col style={{ width: COL_ID }} />
               <col style={{ width: COL_STATUS }} />
               <col style={{ width: COL_VENDOR }} />
+              <col style={{ width: COL_BY }} />
               <col style={{ width: COL_ID }} />
               <col style={{ width: COL_STATUS }} />
               <col />
@@ -236,6 +237,7 @@ export default function RunHistoryPage() {
                 <th>Batch ID</th>
                 <th>Import status</th>
                 <th>Vendor</th>
+                <th title="The person who generated this batch.">Started by</th>
                 <th>Run</th>
                 <th>Run status</th>
                 <th></th>
@@ -244,7 +246,7 @@ export default function RunHistoryPage() {
             <tbody>
               {batches.length === 0 && (
                 <tr>
-                  <td colSpan={7} style={{ color: "var(--muted)" }}>
+                  <td colSpan={8} style={{ color: "var(--muted)" }}>
                     No batches yet -- generate one from a run's review page once you've approved changes.
                   </td>
                 </tr>
@@ -273,6 +275,7 @@ export default function RunHistoryPage() {
                     <td title={run ? vendorLabelForRuleId(run.ruleId) : undefined}>
                       {run ? vendorLabelForRuleId(run.ruleId) : "—"}
                     </td>
+                    <td>{b.createdByLabel ?? ""}</td>
                     <td>
                       <Link to={`/runs/${b.runId}`}>{b.runId.slice(0, 8)}</Link>
                     </td>

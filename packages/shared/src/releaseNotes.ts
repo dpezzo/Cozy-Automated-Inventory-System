@@ -14,7 +14,7 @@ export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
     date: "2026-12-19",
     items: [
-      "Run History has a new Started by column, and each run page shows it too: Autopilot for automatic runs, or the person who started it.",
+      "Run History has a new Started by column on both the Runs and Batches tables, and each run page shows it too: Autopilot for automatic runs, or the person who started it.",
     ],
   },
   {

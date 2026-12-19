@@ -301,6 +301,8 @@ export interface BatchRecord {
   importStatus: string;
   createdAt: string;
   rolledBackAt: string | null;
+  /** User id who generated the batch. */
+  createdBy: string | null;
 }
 
 export interface InsertBatchInput {

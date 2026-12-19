@@ -1412,6 +1412,7 @@ function mapBatchRow(row: Record<string, unknown>): BatchRecord {
     importStatus: row.import_status as string,
     createdAt: (row.created_at as Date).toISOString(),
     rolledBackAt: row.rolled_back_at ? (row.rolled_back_at as Date).toISOString() : null,
+    createdBy: (row.created_by as string | null) ?? null,
   };
 }
 

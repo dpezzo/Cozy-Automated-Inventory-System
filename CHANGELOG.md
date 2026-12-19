@@ -9,7 +9,7 @@ Cale wanted to tell at a glance whether a run came from Autopilot or was started
 
 ### Added
 - `RunRecord.createdBy` (read from `runs.created_by`, both databases). `GET /api/runs` and `GET /api/runs/:id` add `createdByLabel`: "Autopilot" or the person's name. New shared helper `domain/actorLabel.ts`, now also used by the dropdown file labels.
-- Run History: new "Started by" column. Run page: "Started by ..." in the header row.
+- Run History: new "Started by" column on both the Runs and Batches tables. Run page: "Started by ..." in the header row. `BatchRecord.createdBy` (from `batches.created_by`); `GET /api/batches` and `/api/batches/:id` add `createdByLabel` (the person who generated the batch).
 
 ## 2026-12-18 - Miva pull reused within an hour; dropdown history window
 

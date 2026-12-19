@@ -740,7 +740,8 @@ router.post(
 router.get(
   "/batches",
   asyncHandler(async (_req, res) => {
-    res.json(await getRepository().listAllBatches());
+    const label = await actorLabeler();
+    res.json((await getRepository().listAllBatches()).map((b) => ({ ...b, createdByLabel: label(b.createdBy) })));
   }),
 );
 
@@ -749,7 +750,7 @@ router.get(
   asyncHandler(async (req, res) => {
     const batch = await getRepository().findBatchById(req.params.id!);
     if (!batch) throw new NotFoundError("Batch not found.");
-    res.json(batch);
+    res.json({ ...batch, createdByLabel: (await actorLabeler())(batch.createdBy) });
   }),
 );
 
