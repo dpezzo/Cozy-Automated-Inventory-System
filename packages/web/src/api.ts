@@ -681,10 +681,6 @@ export interface ShopperApprovedFeedStatus {
     rows: number;
     normals: number;
     parents: number;
-    variants: number;
-    variantsSkipped: number;
-    missingIdentifiers: number;
-    missingLink: number;
     missingImage: number;
   } | null;
   problem: string | null;

@@ -9,36 +9,19 @@ import { ensureAutopilotUser } from "../autopilot/processMessage";
 import { pullMivaSnapshotFromApi } from "../miva/mivaProducts";
 
 /**
- * Product feed for Shopper Approved (Darren, 2026-12-19). Shopper Approved reads a
- * CSV from a link once a week, so the hub serves one at a secret link, built from the
- * newest LIVE Miva catalog snapshot. Included: active Normal products, active Parent
- * products, and the Variants of active parents (a variant's own active flag is ignored;
- * it follows its parent). A variant's id is its own product code and item_group_id is
- * its parent's code, because the checkout page sends the ordered item's code and the
- * product page asks for reviews by the parent's code.
+ * Product feed for Shopper Approved (Darren, 2026-12-19; simplified 2026-12-20 after Cale
+ * said only a product code, name and image are needed). Shopper Approved reads a CSV from a
+ * link once a week, so the hub serves one at a secret link, built from the newest LIVE Miva
+ * catalog snapshot. Included: every ACTIVE Normal product and ACTIVE Parent product, and
+ * nothing else (no variants). Three columns, named as in Shopper Approved's CSV template:
+ * id (the Miva product code), title (the product name) and image_link (the thumbnail).
  */
-export const FEED_HEADERS = [
-  "id",
-  "title",
-  "description",
-  "brand/manufacturer",
-  "link",
-  "image_link",
-  "mpn",
-  "item_group_id",
-  "gtin",
-] as const;
+export const FEED_HEADERS = ["id", "title", "image_link"] as const;
 
 export interface FeedCounts {
   rows: number;
   normals: number;
   parents: number;
-  variants: number;
-  /** Variants left out because their parent is inactive or not in the snapshot. */
-  variantsSkipped: number;
-  /** Rows with no GTIN and also no brand or no MPN: Shopper Approved's template says one of the two sets is required. */
-  missingIdentifiers: number;
-  missingLink: number;
   missingImage: number;
 }
 
@@ -56,48 +39,21 @@ export function buildFeedFromRows(rows: MivaRawRow[]): FeedBuild {
     if (t === "variant" || (t === "" && (r.parentCode ?? "").trim())) return "variant";
     return "normal";
   };
-  const activeParents = new Set(rows.filter((r) => kind(r) === "parent" && isActive(r.active)).map((r) => r.productCode));
 
-  const counts: FeedCounts = {
-    rows: 0,
-    normals: 0,
-    parents: 0,
-    variants: 0,
-    variantsSkipped: 0,
-    missingIdentifiers: 0,
-    missingLink: 0,
-    missingImage: 0,
-  };
+  const counts: FeedCounts = { rows: 0, normals: 0, parents: 0, missingImage: 0 };
   const seen = new Set<string>();
   const records: string[][] = [];
   for (const r of rows) {
     if (!r.productCode || seen.has(r.productCode)) continue;
     const k = kind(r);
-    const parent = (r.parentCode ?? "").trim();
-    if (k === "variant") {
-      if (!activeParents.has(parent)) {
-        counts.variantsSkipped++;
-        continue;
-      }
-    } else if (!isActive(r.active)) {
-      continue;
-    }
+    if (k === "variant" || !isActive(r.active)) continue;
     seen.add(r.productCode);
-    const title = r.productName.trim();
-    const brand = (r.brandRaw ?? "").trim();
-    const mpn = (r.mpnRaw ?? "").trim();
-    const gtin = (r.gtinRaw ?? "").trim();
-    const link = (r.productUrl ?? "").trim();
     const image = (r.thumbnailUrl ?? "").trim();
-    if (!gtin && (!brand || !mpn)) counts.missingIdentifiers++;
-    if (!link) counts.missingLink++;
     if (!image) counts.missingImage++;
     counts.rows++;
-    if (k === "variant") counts.variants++;
-    else if (k === "parent") counts.parents++;
+    if (k === "parent") counts.parents++;
     else counts.normals++;
-    // Miva has no separate long description in the snapshot, and Shopper Approved requires the column, so it repeats the name.
-    records.push([r.productCode, title, title, brand, link, image, mpn, k === "variant" ? parent : "", gtin]);
+    records.push([r.productCode, r.productName.trim(), image]);
   }
   return { csv: stringify([[...FEED_HEADERS], ...records]), counts };
 }

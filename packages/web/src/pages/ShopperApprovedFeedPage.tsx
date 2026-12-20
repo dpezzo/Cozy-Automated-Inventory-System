@@ -129,19 +129,12 @@ export default function ShopperApprovedFeedPage() {
           ) : c ? (
             <>
               <p>
-                <strong>{c.rows.toLocaleString()}</strong> products: {c.normals.toLocaleString()} normal, {c.parents.toLocaleString()}{" "}
-                parent and {c.variants.toLocaleString()} variants of active parents. From the live Miva catalog pulled{" "}
-                {status.snapshot ? formatEastern(status.snapshot.uploadedAt) : ""}.
+                <strong>{c.rows.toLocaleString()}</strong> active products: {c.normals.toLocaleString()} normal and{" "}
+                {c.parents.toLocaleString()} parent. Each row has the product code, the product name and the product image. From the
+                live Miva catalog pulled {status.snapshot ? formatEastern(status.snapshot.uploadedAt) : ""}.
               </p>
               <ul style={{ fontSize: 13, color: "var(--muted)" }}>
-                <li>{c.variantsSkipped.toLocaleString()} variants left out because their parent is inactive.</li>
-                <li>
-                  {c.missingIdentifiers.toLocaleString()} products have no GTIN and are also missing a brand or MPN. Shopper Approved's
-                  template asks for one or the other.
-                </li>
-                <li>
-                  {c.missingLink.toLocaleString()} without a product link, {c.missingImage.toLocaleString()} without an image.
-                </li>
+                <li>{c.missingImage.toLocaleString()} of them have no image in Miva.</li>
               </ul>
             </>
           ) : null}

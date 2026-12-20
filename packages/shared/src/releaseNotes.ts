@@ -12,6 +12,12 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-20",
+    items: [
+      "Shopper Approved feed is simpler: it now sends only the product code, name and image for every active parent and normal product. Variants are no longer included.",
+    ],
+  },
+  {
     date: "2026-12-19",
     items: [
       "Settings: new Shopper Approved Feed page (admins). Turn it on to get a private link that Shopper Approved reads weekly, so its product list stays in step with the live Miva catalog.",

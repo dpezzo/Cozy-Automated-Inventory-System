@@ -2,6 +2,17 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-20 - Shopper Approved feed simplified
+
+### Why
+Cale confirmed Shopper Approved only needs a product code, a name and an image, so the feed no longer sends anything else and no longer includes variants.
+
+### Changed
+- `domain/shopperApprovedFeed.ts`: the feed now has three columns, `id` (Miva product code), `title` (product name) and `image_link` (thumbnail). Rows are every ACTIVE Normal and ACTIVE Parent product, once each. Variants are never included. Removed the description, brand/manufacturer, link, mpn, item_group_id and gtin columns, and the counts that went with them (`variants`, `variantsSkipped`, `missingIdentifiers`, `missingLink`). `missingImage` stays.
+- Settings > Shopper Approved Feed: "What is in it" now shows the active normal and parent counts and how many have no image.
+- Tests rewritten for the new shape. The secret link, nightly refresh and everything else are unchanged.
+- Open point: Shopper Approved's own CSV template lists more columns than these three. The first upload through Setup > Product Integration is the real test; if it complains, the old columns are in git (commit 35d59e9).
+
 ## 2026-12-19 - Shopper Approved product feed
 
 ### Why
