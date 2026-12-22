@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import JSZip from "jszip";
-import { rowsToXlsx } from "./writeXlsx";
+import { rowsToXlsx, sheetsToXlsx } from "./writeXlsx";
 import { XlsxDocument } from "../vendor/xlsxReader";
 
 const HEADERS = ["PRODUCT_CODE", "UPC", "QTY", "NOTE"];
@@ -71,5 +71,23 @@ describe("rowsToXlsx", () => {
     expect(rows[1]![0]).not.toBe("=1+1");
     expect(rows[1]![0]).toContain("=1+1");
     expect(rows[1]![1]).toBe("ab");
+  });
+});
+
+describe("sheetsToXlsx", () => {
+  it("writes several tabs that each read back, including an empty one and a filled row", async () => {
+    const buffer = await sheetsToXlsx([
+      { name: "Active", headers: ["CODE", "QTY"], rows: [{ CODE: "a1", QTY: "3" }, { CODE: "a2", QTY: "" }], rowFillColors: ["EDEDED", null], numericColumns: ["QTY"] },
+      { name: "Inactive", headers: ["CODE", "QTY"], rows: [] },
+      { name: "Notes", headers: ["About"], rows: [{ About: "Fish & <chips>" }] },
+    ]);
+    const doc = await XlsxDocument.load(buffer);
+    expect(doc.getSheetNames()).toEqual(["Active", "Inactive", "Notes"]);
+    expect(await doc.getRows("Active")).toEqual([["CODE", "QTY"], ["a1", "3"], ["a2"]]);
+    expect(await doc.getRows("Inactive")).toEqual([["CODE", "QTY"]]);
+    expect(await doc.getRows("Notes")).toEqual([["About"], ["Fish & <chips>"]]);
+    const zip = await JSZip.loadAsync(buffer);
+    expect(Object.keys(zip.files)).toEqual(expect.arrayContaining(["xl/tables/table1.xml", "xl/tables/table3.xml", "xl/styles.xml"]));
+    expect(Object.keys(zip.files)).not.toContain("xl/tables/table2.xml");
   });
 });

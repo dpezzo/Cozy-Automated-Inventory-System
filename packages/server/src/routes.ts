@@ -38,6 +38,7 @@ import { generateBatch } from "./domain/batchService";
 import { generateSkuChangeReview } from "./domain/skuChangeReviewService";
 import { runLegacyComparison } from "./domain/legacyService";
 import { generateVendorExceptionReport } from "./domain/vendorExceptionReportService";
+import { buildNonDropshipReport } from "./domain/nonDropshipReport";
 import {
   VENDOR_EXCEPTION_CATEGORIES,
   type VendorExceptionCategory,
@@ -451,6 +452,27 @@ router.get(
     }
     const { rows } = parseMivaSnapshotCsv(readStoredFileText(file.storagePath));
     res.json(rows);
+  }),
+);
+
+// Cale's "what is in Miva that the hub does not manage" workbook: Active and Inactive tabs plus a Notes tab.
+router.get(
+  "/files/:id/non-dropship-report",
+  asyncHandler(async (req, res) => {
+    const file = await getRepository().findFileById(req.params.id!);
+    if (!file) throw new NotFoundError("File not found.");
+    if (file.kind !== "miva_snapshot" && file.kind !== "post_import_snapshot") {
+      throw new ValidationError("UNSUPPORTED_KIND", "Only Miva snapshot files can be turned into this report.");
+    }
+    if (!storedFileExists(file.storagePath)) {
+      throw new NotFoundError("This file's content is no longer available in storage (it may predate a server restart).");
+    }
+    const { rows } = parseMivaSnapshotCsv(readStoredFileText(file.storagePath));
+    const baseName = path.basename(file.originalFilename).replace(/\.[^.]+$/, "");
+    const { xlsx } = await buildNonDropshipReport(rows, await listVendorBrandGroups(), baseName);
+    res.setHeader("Content-Disposition", `attachment; filename="non-dropship-products-${baseName.replace(/[^A-Za-z0-9._-]/g, "_")}.xlsx"`);
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.send(xlsx);
   }),
 );
 

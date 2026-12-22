@@ -20,6 +20,7 @@ export const MIVA_HEADER_MAP: Record<string, keyof MivaLogicalRow> = {
   PRODUCT_URL: "productUrl",
   "*DF-PRODUCT_DESCRIPTION": "feedDescription",
   "*CAT-SHORT_PRODUCT_DESCRIPTION": "shortDescription",
+  PRICE: "price",
   PRODUCT_THUMBNAIL: "thumbnailUrl",
   // Miva's native on-hand stock quantity. Informational only -- not used by matching or the rule engine.
   CURRENT_STOCK_LEVEL: "currentStockLevel",
@@ -52,6 +53,7 @@ interface MivaLogicalRow {
   productUrl: string;
   feedDescription: string;
   shortDescription: string;
+  price: string;
   thumbnailUrl: string;
   active: string;
   parentCode: string;
@@ -150,6 +152,7 @@ export function parseMivaSnapshotCsv(fileContent: string): ParsedMivaCsv {
     productUrl: get(record, "productUrl"),
     feedDescription: get(record, "feedDescription"),
     shortDescription: get(record, "shortDescription"),
+    price: get(record, "price"),
     thumbnailUrl: get(record, "thumbnailUrl"),
     active: get(record, "active"),
     parentCode: get(record, "parentCode"),

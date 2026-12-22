@@ -168,6 +168,8 @@ export const api = {
     return body as { file: FileRecord; duplicateWarning: string | null };
   },
   downloadFileUrl: (id: string) => `/api/files/${id}/download`,
+  /** Excel workbook of the products in a Miva snapshot that the hub does not manage (blank Dropship Inventory Mgmt): Active, Inactive and Notes tabs. */
+  nonDropshipReportUrl: (id: string) => `/api/files/${id}/non-dropship-report`,
   /** Excel list of products whose vendor file shows their UPC under more than one SKU (Miva MPN to check). */
   mivaMpnUpdatesUrl: (runId: string) => `/api/runs/${runId}/miva-mpn-updates`,
   /** Uploads a vendor inventory file without specifying which vendor -- detected server-side from the file's own content. */

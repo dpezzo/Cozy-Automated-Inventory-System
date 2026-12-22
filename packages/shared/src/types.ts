@@ -61,6 +61,8 @@ export interface MivaRawRow {
   feedDescription?: string;
   /** The category-page short description custom field (*CAT-SHORT_PRODUCT_DESCRIPTION, code SHORTDESC). Informational only; used first by the Shopper Approved feed. */
   shortDescription?: string;
+  /** Miva's native product price (PRICE), as text. Informational only; shown in the non-dropship report. */
+  price?: string;
   /** Small preview image URL. Informational only. */
   thumbnailUrl?: string;
   /** Miva's native on-hand stock quantity (CURRENT_STOCK_LEVEL), as text. Informational only -- not used by matching or the rule engine. */

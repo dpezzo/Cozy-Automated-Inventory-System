@@ -20,6 +20,8 @@ interface MivaApiProduct {
   // Filter below) -- otherwise silently omitted.
   product_inventory?: number | string;
   product_inventory_active?: boolean | string;
+  // Top-level Number field on every product (always present, not an on-demand column).
+  price?: number | string | null;
   CustomField_Values?: Record<string, Record<string, unknown>>;
 }
 
@@ -85,6 +87,7 @@ function toPhysicalRow(product: MivaApiProduct, mountPath: string): PhysicalMiva
     PRODUCT_URL: productUrl,
     "*DF-PRODUCT_DESCRIPTION": get("feedDescription"),
     "*CAT-SHORT_PRODUCT_DESCRIPTION": get("shortDescription"),
+    PRICE: product.price === undefined || product.price === null ? "" : String(product.price),
     PRODUCT_THUMBNAIL: thumbnailUrl,
     ACTIVE: product.active === undefined ? "" : String(product.active),
     PARENT_CODE: get("parentCode"),

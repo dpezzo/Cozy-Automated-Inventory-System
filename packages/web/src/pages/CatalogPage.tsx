@@ -925,6 +925,15 @@ export default function CatalogPage() {
           </button>
           {selectedFile && (
             <a
+              href={api.nonDropshipReportUrl(selectedFile)}
+              style={{ marginLeft: 8, whiteSpace: "nowrap", fontSize: 13 }}
+              title="Download an Excel report of every product the hub does not manage (blank Dropship Inventory Mgmt), with its current stock status: an Active tab, an Inactive tab and a Notes tab. Variants are listed under their parent. Ignores your search and filters."
+            >
+              Non-dropship report (Excel)
+            </a>
+          )}
+          {selectedFile && (
+            <a
               href={api.downloadFileUrl(selectedFile)}
               style={{ marginLeft: 8, whiteSpace: "nowrap", fontSize: 13 }}
               title="Download the whole saved snapshot file exactly as it was pulled or uploaded: every row and every Miva column, ignoring filters."

@@ -12,6 +12,13 @@ export interface ReleaseNoteEntry {
  */
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    date: "2026-12-22",
+    items: [
+      "Miva Catalog: new Non-dropship report (Excel). It lists every product the hub does not manage (blank Dropship Inventory Mgmt) with its current stock status, price, GTIN and MPN: an Active tab, an Inactive tab (variants sit under their parent) and a Notes tab. Run a new Miva pull first so the price column is filled in.",
+      "Shopper Approved feed: the product description now comes from the category short description.",
+    ],
+  },
+  {
     date: "2026-12-20",
     items: [
       "Shopper Approved feed is simpler: it now sends only the product code, name and image for every active parent and normal product. Variants are no longer included.",

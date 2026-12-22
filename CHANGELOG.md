@@ -2,6 +2,17 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-22 - Non-dropship products report (T47)
+
+Cale wants to review the stock status of every Miva product the hub does not manage (not flagged dropship), the way dropship products are reviewed, with no vendor file involved.
+
+- New report on the Miva Catalog page: "Non-dropship report (Excel)" downloads a workbook for the selected snapshot (`GET /api/files/:id/non-dropship-report`, `domain/nonDropshipReport.ts`).
+- Non-dropship means a blank Dropship Inventory Mgmt value (Cale to say if other values should count). Tabs: Active, Inactive, Notes. Miva variants are never active, so each variant sits under its parent and follows the parent's Active status; a parent row (shaded) appears only when at least one of its variants is unmanaged; variants with no parent in the pull go on Inactive.
+- Columns: product code and name, type, parent code, active, brand, vendor (from the vendor brand lists), GTIN, MPN, built-in stock level (N/A when Miva tracking is off), simple inventory, availability, restock message, price, product page, and a blank "Change needed" column for Cale or Justin.
+- New optional snapshot column `PRICE` (Miva's `price`, confirmed present on the live API) so price can be shown; a Miva pull is needed to fill it. Older snapshots show a blank price.
+- `csv/writeXlsx.ts` now has `sheetsToXlsx` for multi-tab workbooks (`rowsToXlsx` is a wrapper, output unchanged). Tests added for the multi-tab writer and the report rules; full build and 282 server tests pass.
+- Not built: a "days out of stock" column (Darren said Cale only wants the current state) and an import-ready tab (an Excel tab cannot be saved as the all-quoted CSV Miva needs; edits come back as a file and get turned into an import).
+
 ## 2026-12-22 - Shopper Approved feed: use the category short description
 
 Every row in the feed had a blank description (the catalog snapshot predated the feed description field). Cale asked for the category short description instead.
