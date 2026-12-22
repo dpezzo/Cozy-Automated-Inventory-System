@@ -1,5 +1,8 @@
-import type { Express } from "express";
+import type { Express, Router } from "express";
 import { defaultSqlitePath } from "../config/paths";
+import { getRepository } from "../db";
+import { createChatAdminRouter } from "./adminRouter";
+import { PostgresChatAdminStore, SqliteChatAdminStore, type ChatAdminStore } from "./adminStore";
 import { createAnthropicModel } from "./model";
 import { startChatPurgeJob } from "./purge";
 import { createChatRouter } from "./router";
@@ -12,14 +15,17 @@ import { PostgresChatStore, SqliteChatStore, type ChatStore } from "./store";
  * a person turns it on in settings, and it also needs ANTHROPIC_API_KEY (without one every chat gets the polite
  * "not available" answer).
  */
-export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Promise<{ stop(): void }> {
+export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Promise<{ stop(): void; adminRouter?: Router }> {
   try {
     let store: ChatStore;
+    let adminStore: ChatAdminStore;
     if (driver === "postgres") {
       const { getPool } = await import("../db/pgPool");
       store = new PostgresChatStore(getPool());
+      adminStore = new PostgresChatAdminStore(getPool());
     } else {
       store = new SqliteChatStore(defaultSqlitePath());
+      adminStore = new SqliteChatAdminStore(defaultSqlitePath());
     }
     const apiKey = process.env.ANTHROPIC_API_KEY;
     const model = apiKey ? createAnthropicModel({ apiKey, model: process.env.CHAT_MODEL ?? "claude-haiku-5-5" }) : null;
@@ -29,7 +35,18 @@ export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Pr
     const purge = startChatPurgeJob(store);
     // eslint-disable-next-line no-console
     console.log(`Chat module ready (${model ? "AI key found" : "no AI key, chats will answer 'not available'"}; every target is off until switched on).`);
-    return { stop: () => purge.stop() };
+    // The admin screens' routes. index.ts mounts this after the hub's sign-in, never before it.
+    const adminRouter = createChatAdminRouter({
+      store,
+      admin: adminStore,
+      resolveUser: async (req) => {
+        if (!req.session?.userId) return null;
+        const user = await getRepository().findUserById(req.session.userId);
+        if (!user || !user.isActive) return null;
+        return { email: user.email, role: user.role, isFinalApprover: user.isFinalApprover ?? false };
+      },
+    });
+    return { stop: () => purge.stop(), adminRouter };
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error("Chat module could not start (the rest of the hub is unaffected):", err instanceof Error ? err.message : err);

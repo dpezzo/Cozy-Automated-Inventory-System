@@ -5,6 +5,7 @@ import path from "node:path";
 import { initRepository, getDbDriver } from "./db";
 import { createSessionStore } from "./sessionStore";
 import { router, errorHandler } from "./routes";
+import { requireAuth } from "./auth";
 import { startAutopilotPoller } from "./autopilot/poller";
 import { startDownloadScheduler } from "./autopilot/scheduledDownload";
 import { startAutoPurgeScheduler } from "./domain/autoPurge";
@@ -97,6 +98,9 @@ async function main() {
       next(err);
     }
   });
+
+  // Chatbot admin screens (T30): behind the hub sign-in, then limited to Cale and Darren inside the router.
+  if (chat.adminRouter) app.use("/api/chat-admin", requireAuth, chat.adminRouter);
 
   app.use("/api", router);
 
