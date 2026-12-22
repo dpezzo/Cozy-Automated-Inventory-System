@@ -2,6 +2,15 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-22 - Shopper Approved feed: use the category short description
+
+Every row in the feed had a blank description (the catalog snapshot predated the feed description field). Cale asked for the category short description instead.
+
+- Description now comes from the Miva category short description (`customfields.SHORTDESC`, import header `*CAT-SHORT_PRODUCT_DESCRIPTION`), included in the catalog pull as a new optional snapshot column (`shortDescription`). It is filled on 677 of 708 active products.
+- Order of preference: the product's short description, its parent's short description (for variants), then the old feed description field, then its parent's. Descriptions are plain text: HTML tags (for example the red "Official Supplier US Ski Team" span) are stripped, entities decoded and whitespace collapsed.
+- Tests added for the preference order, the parent fallback and the plain-text cleanup. Full build and 275 server tests pass.
+- To fill the feed: run a Miva catalog pull after this deploys (or wait for the next scheduled one), then the feed picks the new field up at its next refresh.
+
 ## 2026-12-21 - Shopper Approved feed: full product feed
 
 Shopper Approved support (Colton) declined to map the 3-column feed: the product page URL is required, plus a brand and MPN (or a GTIN) on every product, and their article says products must be listed at the variant (child) level with a parent ID.

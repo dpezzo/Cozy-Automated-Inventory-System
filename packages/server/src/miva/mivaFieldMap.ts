@@ -30,7 +30,8 @@ export type MivaLogicalField =
   | "canonicalUrl"
   | "variantSelect"
   | "parentCode"
-  | "feedDescription";
+  | "feedDescription"
+  | "shortDescription";
 
 /**
  * NOTE: gtin/mpn/brand are match-critical (the reconciliation engine's exact
@@ -66,6 +67,10 @@ export const MIVA_CUSTOM_FIELD_MAP: Record<MivaLogicalField, MivaFieldCode> = {
   // Plain-text data-feed description (*DF-PRODUCT_DESCRIPTION), confirmed 2026-12-21 against live
   // (module "customfields", field "feed_description").
   feedDescription: { moduleCode: "customfields", fieldCode: "feed_description" },
+  // The category-page short description (*CAT-SHORT_PRODUCT_DESCRIPTION), field code SHORTDESC (confirmed
+  // 2026-12-22 against live: filled on 677 of 708 active products). Cale asked for this one in the
+  // Shopper Approved feed description.
+  shortDescription: { moduleCode: "customfields", fieldCode: "SHORTDESC" },
 };
 
 /** The ondemandcolumns filter value that asks Miva to include every custom field on each product. */

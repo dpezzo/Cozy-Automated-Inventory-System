@@ -7,7 +7,7 @@ vi.mock("node:sqlite", async () => {
   return createRequire(__filename)("node:sqlite");
 });
 
-import { buildFeedFromRows, FEED_HEADERS, tokenMatches } from "./shopperApprovedFeed";
+import { buildFeedFromRows, FEED_HEADERS, plainText, tokenMatches } from "./shopperApprovedFeed";
 
 function row(over: Partial<MivaRawRow>): MivaRawRow {
   return {
@@ -105,6 +105,39 @@ describe("buildFeedFromRows", () => {
   it("never lists a parent that has active variants as a row", () => {
     expect(out.map((r) => r.id)).not.toContain("P1");
     expect(out.find((r) => r.id === "N3")!.image_link).toBe("");
+  });
+});
+
+describe("feed description", () => {
+  const desc = (rows: MivaRawRow[], id: string) => read(buildFeedFromRows(rows).csv).find((r) => r.id === id)!.description;
+
+  it("prefers the category short description over the feed description, as plain text", () => {
+    const rows = [
+      row({
+        productCode: "S1",
+        productType: "Normal",
+        shortDescription: 'Gentle, silent heat. <span class="red">Official Supplier US Ski Team</span>',
+        feedDescription: "Old feed text.",
+      }),
+    ];
+    expect(desc(rows, "S1")).toBe("Gentle, silent heat. Official Supplier US Ski Team");
+  });
+
+  it("falls back to the feed description, and a variant borrows its parent's short description", () => {
+    const rows = [
+      row({ productCode: "F1", productType: "Normal", feedDescription: "Only feed text." }),
+      row({ productCode: "PP", productType: "Parent", shortDescription: "Parent short." }),
+      row({ productCode: "PP-A", productType: "Variant", parentCode: "PP", active: "false" }),
+    ];
+    expect(desc(rows, "F1")).toBe("Only feed text.");
+    expect(desc(rows, "PP-A")).toBe("Parent short.");
+  });
+});
+
+describe("plainText", () => {
+  it("strips tags, decodes entities and collapses whitespace", () => {
+    expect(plainText("  Warm &amp; dry <b>boots</b> .  Two\n lines&nbsp;here  ")).toBe("Warm & dry boots. Two lines here");
+    expect(plainText(undefined)).toBe("");
   });
 });
 

@@ -22,11 +22,27 @@ import { pullMivaSnapshotFromApi } from "../miva/mivaProducts";
  * is never both a row and a group ID). Miva variants are always inactive themselves (only
  * Parent and Normal products can be active), so a variant is judged by its parent.
  *
- * Columns: id (Miva product code), title, description (the *DF-PRODUCT_DESCRIPTION custom
- * field, plain text; recommended, often blank), brand, link (product page URL; a variant's
+ * Columns: id (Miva product code), title, description (the category short description,
+ * *CAT-SHORT_PRODUCT_DESCRIPTION / SHORTDESC, as plain text, per Cale 2026-12-22; falls back to the
+ * *DF-PRODUCT_DESCRIPTION custom field when that is blank; a variant uses its parent's), brand, link (product page URL; a variant's
  * link opens its parent's page), image_link (thumbnail), mpn, item_group_id, gtin. A variant
  * with no brand of its own uses its parent's brand.
  */
+/** Turns a Miva description into plain text: drops HTML tags, decodes common entities, collapses whitespace. */
+export function plainText(value: string | undefined): string {
+  return (value ?? "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0?39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([.,;:!?])/g, "$1")
+    .trim();
+}
+
 export const FEED_HEADERS = ["id", "title", "description", "brand", "link", "image_link", "mpn", "item_group_id", "gtin"] as const;
 
 export interface FeedCounts {
@@ -95,7 +111,11 @@ export function buildFeedFromRows(rows: MivaRawRow[]): FeedBuild {
     const brand = (r.brandRaw ?? "").trim() || (parent?.brandRaw ?? "").trim();
     const mpn = (r.mpnRaw ?? "").trim();
     const gtin = (r.gtinRaw ?? "").trim();
-    const description = (r.feedDescription ?? "").trim() || (parent?.feedDescription ?? "").trim();
+    const description =
+      plainText(r.shortDescription) ||
+      plainText(parent?.shortDescription) ||
+      plainText(r.feedDescription) ||
+      plainText(parent?.feedDescription);
     if (!image) counts.missingImage++;
     if (!url) counts.missingUrl++;
     if (!gtin && !(brand && mpn)) counts.missingIdentifier++;
