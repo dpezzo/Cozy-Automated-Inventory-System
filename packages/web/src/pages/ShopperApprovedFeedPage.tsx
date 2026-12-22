@@ -130,11 +130,13 @@ export default function ShopperApprovedFeedPage() {
             <>
               <p>
                 <strong>{c.rows.toLocaleString()}</strong> active products: {c.normals.toLocaleString()} normal and{" "}
-                {c.parents.toLocaleString()} parent. Each row has the product code, the product name and the product image. From the
+                {c.parents.toLocaleString()} parent. Each row has the product code, name, brand, page link, image, MPN and GTIN. From the
                 live Miva catalog pulled {status.snapshot ? formatEastern(status.snapshot.uploadedAt) : ""}.
               </p>
               <ul style={{ fontSize: 13, color: "var(--muted)" }}>
                 <li>{c.missingImage.toLocaleString()} of them have no image in Miva.</li>
+                <li>{c.missingUrl.toLocaleString()} have no product page link in Miva.</li>
+                <li>{c.missingIdentifier.toLocaleString()} have neither a GTIN nor both a brand and an MPN (Shopper Approved needs one or the other).</li>
               </ul>
             </>
           ) : null}

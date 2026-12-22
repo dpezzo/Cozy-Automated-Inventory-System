@@ -13,16 +13,21 @@ import { pullMivaSnapshotFromApi } from "../miva/mivaProducts";
  * said only a product code, name and image are needed). Shopper Approved reads a CSV from a
  * link once a week, so the hub serves one at a secret link, built from the newest LIVE Miva
  * catalog snapshot. Included: every ACTIVE Normal product and ACTIVE Parent product, and
- * nothing else (no variants). Three columns, named as in Shopper Approved's CSV template:
- * id (the Miva product code), title (the product name) and image_link (the thumbnail).
+ * nothing else (no variants). Columns: id (the Miva product code), title (the product name),
+ * brand, link (the product page URL), image_link (the thumbnail), mpn and gtin, all from the
+ * catalog snapshot. Shopper Approved needs brand + MPN, or a GTIN, on every product.
  */
-export const FEED_HEADERS = ["id", "title", "image_link"] as const;
+export const FEED_HEADERS = ["id", "title", "brand", "link", "image_link", "mpn", "gtin"] as const;
 
 export interface FeedCounts {
   rows: number;
   normals: number;
   parents: number;
   missingImage: number;
+  /** No product page URL in Miva (Shopper Approved requires one). */
+  missingUrl: number;
+  /** Neither a GTIN nor both a brand and an MPN (Shopper Approved requires one or the other). */
+  missingIdentifier: number;
 }
 
 export interface FeedBuild {
@@ -40,7 +45,7 @@ export function buildFeedFromRows(rows: MivaRawRow[]): FeedBuild {
     return "normal";
   };
 
-  const counts: FeedCounts = { rows: 0, normals: 0, parents: 0, missingImage: 0 };
+  const counts: FeedCounts = { rows: 0, normals: 0, parents: 0, missingImage: 0, missingUrl: 0, missingIdentifier: 0 };
   const seen = new Set<string>();
   const records: string[][] = [];
   for (const r of rows) {
@@ -53,7 +58,13 @@ export function buildFeedFromRows(rows: MivaRawRow[]): FeedBuild {
     counts.rows++;
     if (k === "parent") counts.parents++;
     else counts.normals++;
-    records.push([r.productCode, r.productName.trim(), image]);
+    const url = (r.productUrl ?? "").trim();
+    const brand = (r.brandRaw ?? "").trim();
+    const mpn = (r.mpnRaw ?? "").trim();
+    const gtin = (r.gtinRaw ?? "").trim();
+    if (!url) counts.missingUrl++;
+    if (!gtin && !(brand && mpn)) counts.missingIdentifier++;
+    records.push([r.productCode, r.productName.trim(), brand, url, image, mpn, gtin]);
   }
   return { csv: stringify([[...FEED_HEADERS], ...records]), counts };
 }

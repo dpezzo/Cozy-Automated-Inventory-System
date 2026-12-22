@@ -2,6 +2,14 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-21 - Shopper Approved feed: required columns added
+
+Shopper Approved support (Colton) declined to map the 3-column feed: the product page URL is required, plus a brand and MPN (or a GTIN) on every product.
+
+- Feed columns are now `id, title, brand, link, image_link, mpn, gtin`, all read from the live catalog snapshot. Still active Normal and Parent products only.
+- Settings > Shopper Approved Feed: "What is in it" also counts products with no page link and products with neither a GTIN nor both a brand and an MPN. Test updated.
+- Open: Shopper Approved's article says the feed should list variants (child level) with an item group (parent) ID; the feed still lists parents only. Description is recommended but is not in the catalog snapshot yet.
+
 ## 2026-12-20 - Shopper Approved feed simplified
 
 ### Why
