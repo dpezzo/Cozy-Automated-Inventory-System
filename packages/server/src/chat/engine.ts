@@ -13,7 +13,16 @@ export const MESSAGES = {
   off: "The assistant is not available right now. Please use the contact page and we'll get back to you.",
 } as const;
 
+/** Who and where a chat came from, passed through to the saved transcript. */
+export interface ChatMeta {
+  conversationId: string;
+  origin: string;
+  pageUrl: string | null;
+  visitorHash: string;
+}
+
 export interface ChatRecord {
+  meta?: ChatMeta;
   messages: ChatMessage[];
   reply: string;
   suggestContact: boolean;
@@ -58,7 +67,7 @@ export function createChatEngine(deps: EngineDeps) {
     }
   }
 
-  return async function handleChat(input: { messages: unknown; visitorKey: string }): Promise<ChatResult> {
+  return async function handleChat(input: { messages: unknown; visitorKey: string; meta?: ChatMeta }): Promise<ChatResult> {
     const checked = validateMessages(input.messages);
     if (!checked.ok) return { status: 400, body: { error: checked.error } };
     const messages = checked.messages;
@@ -71,7 +80,7 @@ export function createChatEngine(deps: EngineDeps) {
 
     const latest = messages.at(-1)?.content ?? "";
     if (deps.airflowReply && isBroadAirflowQuestion(latest)) {
-      await save({ messages, reply: deps.airflowReply, suggestContact: false, model: null, usage: null, costUsd: null, shortcut: true });
+      await save({ meta: input.meta, messages, reply: deps.airflowReply, suggestContact: false, model: null, usage: null, costUsd: null, shortcut: true });
       return { status: 200, body: { reply: deps.airflowReply, suggestContact: false } };
     }
 
@@ -81,7 +90,7 @@ export function createChatEngine(deps: EngineDeps) {
       if (result.refused) return { status: 502, body: { error: MESSAGES.unavailable } };
       const { reply, suggestContact } = extractContactToken(result.text);
       if (!reply) return { status: 502, body: { error: MESSAGES.empty } };
-      await save({ messages, reply, suggestContact, model: result.model, usage: result.usage, costUsd: costUsd(result.model, result.usage), shortcut: false });
+      await save({ meta: input.meta, messages, reply, suggestContact, model: result.model, usage: result.usage, costUsd: costUsd(result.model, result.usage), shortcut: false });
       return { status: 200, body: { reply, suggestContact } };
     } catch (err) {
       if (err instanceof ModelBusyError) return { status: 503, body: { error: MESSAGES.busy } };

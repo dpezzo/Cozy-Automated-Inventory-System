@@ -1,0 +1,96 @@
+import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+// vite can't resolve the node:sqlite builtin by itself, so hand it the real module through Node's own loader.
+vi.mock("node:sqlite", async () => {
+  const { createRequire } = await import("node:module");
+  return createRequire(__filename)("node:sqlite");
+});
+
+import { runSqliteMigrations } from "../db/sqliteMigrate";
+import { SqliteChatStore } from "./store";
+import { purgeExpiredChats } from "./purge";
+
+let tmp: string;
+let store: SqliteChatStore;
+const usage = { inputTokens: 1000, outputTokens: 100, cacheWriteTokens: 0, cacheReadTokens: 30000 };
+const exchange = (over: Partial<Parameters<SqliteChatStore["recordExchange"]>[0]> = {}) => ({
+  conversationId: "11111111-1111-4111-8111-111111111111",
+  target: "alpine-dev",
+  origin: "https://dev.alpinedryers.com",
+  pageUrl: "https://dev.alpinedryers.com/products",
+  visitorHash: "abc123",
+  model: "claude-haiku-5-5",
+  userMessage: "How big is the PRO 6-pair?",
+  reply: "It is 18 inches wide.",
+  suggestContact: false,
+  usage,
+  costUsd: 0.0006,
+  ...over,
+});
+const raw = () => (store as unknown as { db: { prepare(q: string): { all(...a: unknown[]): Record<string, unknown>[]; get(...a: unknown[]): Record<string, unknown>; run(...a: unknown[]): void } } }).db;
+
+beforeAll(() => {
+  tmp = mkdtempSync(path.join(os.tmpdir(), "chat-store-"));
+  const dbPath = path.join(tmp, "app.db");
+  runSqliteMigrations(dbPath);
+  store = new SqliteChatStore(dbPath);
+});
+afterAll(() => {
+  store.close();
+  rmSync(tmp, { recursive: true, force: true });
+});
+
+describe("SqliteChatStore", () => {
+  it("saves a conversation and adds to it on the next message", async () => {
+    await store.recordExchange(exchange());
+    await store.recordExchange(exchange({ userMessage: "And the price?", reply: "It is $1,949.", suggestContact: true, costUsd: 0.0004 }));
+    const convo = raw().prepare("SELECT * FROM chat_conversations WHERE id = ?").get("11111111-1111-4111-8111-111111111111");
+    expect(convo.message_count).toBe(4);
+    expect(convo.target).toBe("alpine-dev");
+    expect(convo.cost_usd).toBeCloseTo(0.001);
+    expect(convo.ended_in_contact).toBe(1);
+    expect(convo.input_tokens).toBe(2 * 31000);
+    const msgs = raw().prepare("SELECT role, content FROM chat_messages WHERE conversation_id = ? ORDER BY created_at, rowid").all("11111111-1111-4111-8111-111111111111");
+    expect(msgs.map((m) => m.role)).toEqual(["user", "assistant", "user", "assistant"]);
+  });
+
+  it("never writes into a conversation that belongs to another target", async () => {
+    await store.recordExchange(exchange({ target: "alpine-live", userMessage: "sneaky", reply: "no" }));
+    const count = raw().prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE content = 'sneaky'").get();
+    expect(count.n).toBe(0);
+  });
+
+  it("returns the newest published content for a target only", async () => {
+    expect(await store.getPublishedContent("alpine-dev")).toBeNull();
+    await store.saveContentVersion({ target: "alpine-dev", status: "draft", content: '{"d":1}', createdBy: "darren" });
+    expect(await store.getPublishedContent("alpine-dev")).toBeNull();
+    await store.saveContentVersion({ target: "alpine-dev", status: "published", content: '{"v":1}', createdBy: "darren" });
+    const second = await store.saveContentVersion({ target: "alpine-dev", status: "published", content: '{"v":2}', createdBy: "cale" });
+    const got = await store.getPublishedContent("alpine-dev");
+    expect(got?.id).toBe(second);
+    expect(got?.content).toBe('{"v":2}');
+    expect(await store.getPublishedContent("alpine-live")).toBeNull();
+  });
+
+  it("adds up spend since a date", async () => {
+    expect(await store.spendSince("2000-01-01T00:00:00.000Z")).toBeCloseTo(0.001);
+    expect(await store.spendSince("2999-01-01T00:00:00.000Z")).toBe(0);
+  });
+
+  it("purges by target and age, removes the messages, and logs it", async () => {
+    await store.recordExchange(exchange({ conversationId: "22222222-2222-4222-8222-222222222222", target: "cozy-dev" }));
+    await store.recordExchange(exchange({ conversationId: "33333333-3333-4333-8333-333333333333", target: "cozy-live" }));
+    const old = new Date(Date.now() - 20 * 86400000).toISOString();
+    raw().prepare("UPDATE chat_conversations SET last_message_at = ? WHERE id IN (?, ?)").run(old, "22222222-2222-4222-8222-222222222222", "33333333-3333-4333-8333-333333333333");
+    const deleted = await purgeExpiredChats(store, Date.now(), async (t) => (t.endsWith("-dev") ? 14 : 90));
+    expect(deleted["cozy-dev"]).toBe(1); // 20 days old, dev keeps 14
+    expect(deleted["cozy-live"]).toBe(0); // 20 days old, live keeps 90
+    expect(raw().prepare("SELECT COUNT(*) AS n FROM chat_messages WHERE conversation_id = ?").get("22222222-2222-4222-8222-222222222222").n).toBe(0);
+    expect(raw().prepare("SELECT COUNT(*) AS n FROM chat_conversations WHERE id = ?").get("33333333-3333-4333-8333-333333333333").n).toBe(1);
+    const audit = raw().prepare("SELECT action, target FROM chat_audit").all();
+    expect(audit).toEqual([{ action: "purge", target: "cozy-dev" }]);
+  });
+});

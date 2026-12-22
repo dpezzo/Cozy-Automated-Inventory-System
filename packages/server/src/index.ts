@@ -8,6 +8,7 @@ import { router, errorHandler } from "./routes";
 import { startAutopilotPoller } from "./autopilot/poller";
 import { startDownloadScheduler } from "./autopilot/scheduledDownload";
 import { startAutoPurgeScheduler } from "./domain/autoPurge";
+import { setupChat } from "./chat/setup";
 import { FeedUnavailableError, getFeedToken, recordFetch, renderFeed, startFeedRefreshScheduler, tokenMatches } from "./domain/shopperApprovedFeed";
 
 function requireEnv(name: string): string {
@@ -41,6 +42,9 @@ async function main() {
     });
     next();
   });
+
+  // Website chat bot (T30): public chat route, mounted before the session middleware so it can never set a cookie.
+  const chat = await setupChat(app, driver);
 
   // Cookie "secure" must reflect whether the connection is actually HTTPS,
   // not merely NODE_ENV: this app is served over plain http://localhost in
@@ -131,6 +135,7 @@ async function main() {
     downloadScheduler.stop();
     autoPurgeScheduler.stop();
     feedRefreshScheduler.stop();
+    chat.stop();
     server.close(() => process.exit(0));
   }
   process.on("SIGINT", shutdown);
