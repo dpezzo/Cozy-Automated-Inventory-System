@@ -221,6 +221,14 @@ describe("answers: draft, publish, restore, copy", () => {
     expect(versions.filter((v: { status: string }) => v.status === "published")).toHaveLength(3);
   });
 
+  it("opens one version, but only through its own target", async () => {
+    const published = (await request(app()).get("/api/chat-admin/alpine-live/content")).body.published;
+    const own = await request(app()).get(`/api/chat-admin/alpine-live/content/versions/${published.id}`);
+    expect(own.status).toBe(200);
+    expect(JSON.parse(own.body.content).faqs[0].q).toBe("Blowers?");
+    expect((await request(app()).get(`/api/chat-admin/cozy-live/content/versions/${published.id}`)).status).toBe(404);
+  });
+
   it("copies the other store's published answers into a draft only", async () => {
     const same = await request(app()).post("/api/chat-admin/alpine-dev/content/copy-from").send({ fromTarget: "alpine-live" });
     expect(same.status).toBe(400);

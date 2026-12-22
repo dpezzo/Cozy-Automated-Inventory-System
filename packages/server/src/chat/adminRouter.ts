@@ -10,6 +10,7 @@ import {
 } from "./chatSettings";
 import { editableContentSchema } from "./content";
 import { monthStartIso } from "./service";
+import { contrastProblems, DEFAULT_STYLES, getStyle, isStyleCustomized, resetStyle, setStyle, StyleError } from "./style";
 import type { ChatStore } from "./store";
 import { CHAT_TARGETS, environmentOf, isChatTarget, storeOf, targetLabel, type ChatTarget } from "./targets";
 
@@ -226,6 +227,15 @@ export function createChatAdminRouter(deps: ChatAdminDeps) {
     }),
   );
 
+  router.get(
+    "/:target/content/versions/:id",
+    wrap(async (req, res) => {
+      const version = await admin.getVersion(targetOf(req), String(req.params.id));
+      if (!version) throw new Refusal(404, "NOT_FOUND", "That version is not in this target.");
+      res.json(version);
+    }),
+  );
+
   router.put(
     "/:target/content/draft",
     wrap(async (req, res) => {
@@ -297,6 +307,64 @@ export function createChatAdminRouter(deps: ChatAdminDeps) {
       }
       for (const c of changes) await store.audit(target, actorOf(req), "settings", c);
       res.json({ enabled: await isChatEnabled(target), retentionDays: await getRetentionDays(target), changes });
+    }),
+  );
+
+
+  // ---- Look: colors, font, name and greeting of the widget on each website. Each target has its own. ----
+  router.get(
+    "/:target/style",
+    wrap(async (req, res) => {
+      const target = targetOf(req);
+      const style = await getStyle(target);
+      res.json({ style, defaults: DEFAULT_STYLES[storeOf(target)], customized: await isStyleCustomized(target), problems: contrastProblems(style) });
+    }),
+  );
+
+  async function saveStyle(req: Request, target: ChatTarget, input: unknown, action: string, detail: string) {
+    requireConfirm(target, req.body ?? {}, false);
+    try {
+      const saved = await setStyle(target, input);
+      await store.audit(target, actorOf(req), action, detail);
+      return saved;
+    } catch (err) {
+      if (err instanceof StyleError) throw new Refusal(400, "INVALID_STYLE", err.message);
+      throw err;
+    }
+  }
+
+  router.put(
+    "/:target/style",
+    wrap(async (req, res) => {
+      const target = targetOf(req);
+      const before = await getStyle(target);
+      const saved = await saveStyle(req, target, req.body?.style, "style", "Changed the look of the chat widget");
+      const changed = (Object.keys(saved) as (keyof typeof saved)[]).filter((k) => saved[k] !== before[k]);
+      if (changed.length > 0) await store.audit(target, actorOf(req), "style-fields", `Changed: ${changed.join(", ")}`);
+      res.json({ style: saved });
+    }),
+  );
+
+  router.post(
+    "/:target/style/reset",
+    wrap(async (req, res) => {
+      const target = targetOf(req);
+      requireConfirm(target, req.body ?? {}, false);
+      await resetStyle(target);
+      await store.audit(target, actorOf(req), "style-reset", "Put the chat widget look back to the default");
+      res.json({ style: await getStyle(target) });
+    }),
+  );
+
+  router.post(
+    "/:target/style/copy-from",
+    wrap(async (req, res) => {
+      const target = targetOf(req);
+      const from = req.body?.fromTarget;
+      if (!isChatTarget(from) || from === target) throw new Refusal(400, "INVALID_SOURCE", "Pick a different target to copy the look from.");
+      const source = await getStyle(from);
+      const saved = await saveStyle(req, target, source, "style-copy", `Copied the look of ${targetLabel(from)}`);
+      res.json({ style: saved });
     }),
   );
 

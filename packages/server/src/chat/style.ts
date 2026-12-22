@@ -1,0 +1,138 @@
+import { z } from "zod";
+import { getRepository } from "../db";
+import { storeOf, type ChatTarget, type ChatStore } from "./targets";
+
+/**
+ * How the chat widget looks on a website. Each target has its own look because the websites differ; the widget
+ * reads it when the page loads. Colors are plain #rrggbb so a bad value can never inject markup into a page, and
+ * every text and background pair must reach 4.5:1 contrast (WCAG AA) before it can be saved.
+ */
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a color like #1e1e1e");
+
+export const FONT_CHOICES = ["inherit", "system", "serif", "oswald"] as const;
+export const FONT_STACKS: Record<(typeof FONT_CHOICES)[number], string> = {
+  inherit: "inherit",
+  system: "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
+  serif: "Georgia, 'Times New Roman', serif",
+  oswald: "Oswald, 'Open Sans', Arial, sans-serif",
+};
+
+export const styleSchema = z.object({
+  primaryColor: hex,
+  primaryText: hex,
+  accentColor: hex,
+  accentText: hex,
+  panelBackground: hex,
+  panelText: hex,
+  userBubble: hex,
+  userBubbleText: hex,
+  botBubble: hex,
+  botBubbleText: hex,
+  fontFamily: z.enum(FONT_CHOICES),
+  assistantName: z.string().trim().min(1).max(40),
+  launcherText: z.string().trim().min(1).max(40),
+  greeting: z.string().trim().min(1).max(300),
+  avatarUrl: z.union([z.literal(""), z.string().url().max(300).startsWith("https://", "Use an https:// image address")]),
+  position: z.enum(["right", "left"]),
+  cornerRadius: z.number().int().min(0).max(24),
+});
+export type ChatStyle = z.infer<typeof styleSchema>;
+
+export const DEFAULT_STYLES: Record<ChatStore, ChatStyle> = {
+  // Alpine Dryers: the charcoal and orange the Replit prototype used (orange darkened so white text reaches 4.5:1).
+  alpine: {
+    primaryColor: "#1e1e1e", primaryText: "#ffffff",
+    accentColor: "#b8460f", accentText: "#ffffff",
+    panelBackground: "#ffffff", panelText: "#1e1e1e",
+    userBubble: "#1e1e1e", userBubbleText: "#ffffff",
+    botBubble: "#f3f3f3", botBubbleText: "#1e1e1e",
+    fontFamily: "oswald",
+    assistantName: "Alpine Dryers Assistant",
+    launcherText: "Chat With Questions",
+    greeting: "Hi! I'm the Alpine Dryers assistant. Ask me anything about our boot, glove & gear dryers: sizes, prices, which model fits your needs.",
+    avatarUrl: "", position: "right", cornerRadius: 12,
+  },
+  cozy: {
+    primaryColor: "#9d1c20", primaryText: "#ffffff",
+    accentColor: "#333333", accentText: "#ffffff",
+    panelBackground: "#ffffff", panelText: "#262220",
+    userBubble: "#9d1c20", userBubbleText: "#ffffff",
+    botBubble: "#f5f1ec", botBubbleText: "#262220",
+    fontFamily: "inherit",
+    assistantName: "CozyWinters Assistant",
+    launcherText: "Questions? Chat with us",
+    greeting: "Hi! Ask me anything about our products.",
+    avatarUrl: "", position: "right", cornerRadius: 10,
+  },
+};
+
+const channel = (c: number) => {
+  const s = c / 255;
+  return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+};
+function luminance(hexColor: string): number {
+  const n = parseInt(hexColor.slice(1), 16);
+  return 0.2126 * channel((n >> 16) & 255) + 0.7152 * channel((n >> 8) & 255) + 0.0722 * channel(n & 255);
+}
+/** WCAG contrast ratio between two #rrggbb colors, 1 to 21. */
+export function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const PAIRS: [keyof ChatStyle, keyof ChatStyle, string][] = [
+  ["primaryColor", "primaryText", "the header and launcher text"],
+  ["accentColor", "accentText", "the Send button text"],
+  ["panelBackground", "panelText", "the chat window text"],
+  ["userBubble", "userBubbleText", "the visitor's message bubbles"],
+  ["botBubble", "botBubbleText", "the assistant's message bubbles"],
+];
+
+/** Pairs that fall below 4.5:1, so a person is told which color to fix. Empty means every pair passes. */
+export function contrastProblems(style: ChatStyle): { background: string; text: string; ratio: number; what: string }[] {
+  const out = [];
+  for (const [bg, fg, what] of PAIRS) {
+    const ratio = contrastRatio(style[bg] as string, style[fg] as string);
+    if (ratio < 4.5) out.push({ background: bg, text: fg, ratio: Math.round(ratio * 100) / 100, what });
+  }
+  return out;
+}
+
+const styleKey = (target: ChatTarget) => `chat_style:${target}`;
+
+/** The saved look for a target, or the store's default when nothing is saved or the saved value is no longer valid. */
+export async function getStyle(target: ChatTarget): Promise<ChatStyle> {
+  const raw = await getRepository().getAppSetting(styleKey(target));
+  if (raw) {
+    try {
+      const parsed = styleSchema.safeParse(JSON.parse(raw));
+      if (parsed.success) return parsed.data;
+    } catch {
+      // fall through to the default
+    }
+  }
+  return DEFAULT_STYLES[storeOf(target)];
+}
+
+export async function isStyleCustomized(target: ChatTarget): Promise<boolean> {
+  return !!(await getRepository().getAppSetting(styleKey(target)));
+}
+
+export class StyleError extends Error {}
+
+export async function setStyle(target: ChatTarget, input: unknown): Promise<ChatStyle> {
+  const parsed = styleSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new StyleError(parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".") || "style"}: ${i.message}`).join("; "));
+  }
+  const problems = contrastProblems(parsed.data);
+  if (problems.length > 0) {
+    throw new StyleError(`Not enough contrast (needs 4.5 to 1): ${problems.map((p) => `${p.what} is ${p.ratio} to 1`).join("; ")}.`);
+  }
+  await getRepository().setAppSetting(styleKey(target), JSON.stringify(parsed.data));
+  return parsed.data;
+}
+
+export async function resetStyle(target: ChatTarget): Promise<void> {
+  await getRepository().setAppSetting(styleKey(target), "");
+}

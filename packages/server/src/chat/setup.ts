@@ -7,6 +7,8 @@ import { createAnthropicModel } from "./model";
 import { startChatPurgeJob } from "./purge";
 import { createChatRouter } from "./router";
 import { createChatService } from "./service";
+import { isChatEnabled } from "./chatSettings";
+import { FONT_STACKS, getStyle } from "./style";
 import { PostgresChatStore, SqliteChatStore, type ChatStore } from "./store";
 
 /**
@@ -31,7 +33,13 @@ export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Pr
     const model = apiKey ? createAnthropicModel({ apiKey, model: process.env.CHAT_MODEL ?? "claude-haiku-5-5" }) : null;
     const service = createChatService({ store, model });
     const salt = process.env.CHAT_VISITOR_SALT ?? process.env.SESSION_SECRET ?? "chat";
-    app.use("/api/chat", createChatRouter(service, salt));
+    app.use(
+      "/api/chat",
+      createChatRouter(service, salt, async (target) => {
+        const style = await getStyle(target);
+        return { target, enabled: await isChatEnabled(target), style, fontStack: FONT_STACKS[style.fontFamily] };
+      }),
+    );
     const purge = startChatPurgeJob(store);
     // eslint-disable-next-line no-console
     console.log(`Chat module ready (${model ? "AI key found" : "no AI key, chats will answer 'not available'"}; every target is off until switched on).`);

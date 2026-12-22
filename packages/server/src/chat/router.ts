@@ -27,8 +27,30 @@ function cleanPageUrl(raw: unknown, origin: string): string | null {
  * The only public chat routes. They are mounted before the hub's session middleware so they can never set a cookie,
  * and they answer only the websites listed in targets.ts.
  */
-export function createChatRouter(service: ChatService, visitorSalt: string): Router {
+export function createChatRouter(
+  service: ChatService,
+  visitorSalt: string,
+  /** What the widget needs to draw itself on a page: its look and whether chat is on. Optional so older callers keep working. */
+  getPublicConfig?: (target: ChatTarget) => Promise<Record<string, unknown>>,
+): Router {
   const router = Router();
+
+  // The widget asks for its look when the page loads. Same allow-list as chat itself; no cookies, no visitor data.
+  router.get("/config", async (req: Request, res: Response) => {
+    res.set("Cache-Control", "no-store");
+    const origin = req.get("origin");
+    const target = resolveTarget(origin);
+    if (!target || !origin || !getPublicConfig) {
+      res.status(403).json({ error: "This website is not allowed to use the assistant." });
+      return;
+    }
+    allow(res, origin);
+    try {
+      res.json(await getPublicConfig(target));
+    } catch {
+      res.status(500).json({ error: MESSAGES.unavailable });
+    }
+  });
 
   router.options("/", (req: Request, res: Response) => {
     const origin = req.get("origin");

@@ -26,7 +26,13 @@ import ShopperApprovedFeedPage from "./pages/ShopperApprovedFeedPage";
 import { DataSizeAlert } from "./components/DataSizeAlert";
 import { ActiveSiteBanner } from "./components/ActiveSiteBanner";
 import { IdleTimeoutGuard } from "./components/IdleTimeoutGuard";
-import { Sun, Moon, RefreshCcw, History, Layers, ClipboardCheck, Settings, HelpCircle } from "lucide-react";
+import ChatbotLayout, { ChatbotHome, canUseChatbot } from "./chat/ChatbotLayout";
+import ChatOverviewPage from "./chat/ChatOverviewPage";
+import ChatTranscriptsPage from "./chat/ChatTranscriptsPage";
+import ChatAnswersPage from "./chat/ChatAnswersPage";
+import ChatStylePage from "./chat/ChatStylePage";
+import ChatSettingsPage from "./chat/ChatSettingsPage";
+import { Sun, Moon, RefreshCcw, History, Layers, ClipboardCheck, Settings, HelpCircle, Bot } from "lucide-react";
 
 function Shell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -86,6 +92,11 @@ function Shell({ children }: { children: React.ReactNode }) {
           <NavLink to="/audits">
             <ClipboardCheck size={19} strokeWidth={2.5} /> Audits &amp; Reviews
           </NavLink>
+          {canUseChatbot(user) && (
+            <NavLink to="/chatbot">
+              <Bot size={19} strokeWidth={2.5} /> Chatbot
+            </NavLink>
+          )}
           {user?.role === "admin" && (
             <NavLink to="/settings">
               <Settings size={19} strokeWidth={2.5} /> Settings
@@ -127,7 +138,8 @@ function Shell({ children }: { children: React.ReactNode }) {
         {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
       </button>
       <main className="main">
-        <ActiveSiteBanner activeSite={activeSite} isAdmin={user?.role === "admin"} />
+        {/* The chatbot screens have their own LIVE / TEST ONLY band; the Miva-site banner would only add a second, unrelated color. */}
+        {!location.pathname.startsWith("/chatbot") && <ActiveSiteBanner activeSite={activeSite} isAdmin={user?.role === "admin"} />}
         <DataSizeAlert />
         {children}
       </main>
@@ -289,6 +301,28 @@ export default function App() {
             </RequireAuth>
           }
         />
+        <Route
+          path="/chatbot"
+          element={
+            <RequireAuth>
+              <ChatbotHome />
+            </RequireAuth>
+          }
+        />
+        <Route
+          path="/chatbot/:target"
+          element={
+            <RequireAuth>
+              <ChatbotLayout />
+            </RequireAuth>
+          }
+        >
+          <Route index element={<ChatOverviewPage />} />
+          <Route path="transcripts" element={<ChatTranscriptsPage />} />
+          <Route path="answers" element={<ChatAnswersPage />} />
+          <Route path="look" element={<ChatStylePage />} />
+          <Route path="settings" element={<ChatSettingsPage />} />
+        </Route>
         <Route
           path="/batches/:batchId"
           element={
