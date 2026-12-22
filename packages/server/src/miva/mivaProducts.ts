@@ -83,6 +83,7 @@ function toPhysicalRow(product: MivaApiProduct, mountPath: string): PhysicalMiva
     DROPSHIP_INVENTORY_MANAGEMENT: get("dsInvMgt"),
     PRODUCT_TYPE: get("productType"),
     PRODUCT_URL: productUrl,
+    "*DF-PRODUCT_DESCRIPTION": get("feedDescription"),
     PRODUCT_THUMBNAIL: thumbnailUrl,
     ACTIVE: product.active === undefined ? "" : String(product.active),
     PARENT_CODE: get("parentCode"),

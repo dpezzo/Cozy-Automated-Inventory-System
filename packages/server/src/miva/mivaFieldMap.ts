@@ -29,7 +29,8 @@ export type MivaLogicalField =
   | "link"
   | "canonicalUrl"
   | "variantSelect"
-  | "parentCode";
+  | "parentCode"
+  | "feedDescription";
 
 /**
  * NOTE: gtin/mpn/brand are match-critical (the reconciliation engine's exact
@@ -62,6 +63,9 @@ export const MIVA_CUSTOM_FIELD_MAP: Record<MivaLogicalField, MivaFieldCode> = {
   // Confirmed 2026-10-07 (per Darren): lives under the same "customfields" module as the
   // other eight fields above, field code "parent_code".
   parentCode: { moduleCode: "customfields", fieldCode: "parent_code" },
+  // Plain-text data-feed description (*DF-PRODUCT_DESCRIPTION), confirmed 2026-12-21 against live
+  // (module "customfields", field "feed_description").
+  feedDescription: { moduleCode: "customfields", fieldCode: "feed_description" },
 };
 
 /** The ondemandcolumns filter value that asks Miva to include every custom field on each product. */

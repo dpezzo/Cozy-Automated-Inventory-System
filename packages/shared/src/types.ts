@@ -57,6 +57,8 @@ export interface MivaRawRow {
   productType?: string;
   /** Storefront product page URL. For a Variant, this already resolves to its parent's page (optionally with a variant_select query string for deep-linking). Informational only. */
   productUrl?: string;
+  /** The feed description custom field (*DF-PRODUCT_DESCRIPTION), plain text. Informational only; used by the Shopper Approved feed. */
+  feedDescription?: string;
   /** Small preview image URL. Informational only. */
   thumbnailUrl?: string;
   /** Miva's native on-hand stock quantity (CURRENT_STOCK_LEVEL), as text. Informational only -- not used by matching or the rule engine. */

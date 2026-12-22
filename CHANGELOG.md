@@ -2,13 +2,14 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
-## 2026-12-21 - Shopper Approved feed: required columns added
+## 2026-12-21 - Shopper Approved feed: full product feed
 
-Shopper Approved support (Colton) declined to map the 3-column feed: the product page URL is required, plus a brand and MPN (or a GTIN) on every product.
+Shopper Approved support (Colton) declined to map the 3-column feed: the product page URL is required, plus a brand and MPN (or a GTIN) on every product, and their article says products must be listed at the variant (child) level with a parent ID.
 
-- Feed columns are now `id, title, brand, link, image_link, mpn, gtin`, all read from the live catalog snapshot. Still active Normal and Parent products only.
-- Settings > Shopper Approved Feed: "What is in it" also counts products with no page link and products with neither a GTIN nor both a brand and an MPN. Test updated.
-- Open: Shopper Approved's article says the feed should list variants (child level) with an item group (parent) ID; the feed still lists parents only. Description is recommended but is not in the catalog snapshot yet.
+- Feed columns are now `id, title, description, brand, link, image_link, mpn, item_group_id, gtin`.
+- Rows: every active Normal product; every active Variant of an active Parent (item_group_id = the parent code, brand falls back to the parent's); and an active Parent only if it has no active variants, so a parent code is never both a row and a group ID. Inactive parents drop their variants.
+- Description comes from the Miva feed description custom field (`customfields.feed_description`, *DF-PRODUCT_DESCRIPTION), now included in the catalog pull (new optional snapshot column). Most products are blank until that field is filled; it is recommended, not required. Older snapshots lack the column and give blank descriptions until the next pull (the nightly pull refreshes it).
+- Settings > Shopper Approved Feed: "What is in it" shows normal, variant and parent counts, and how many have no image, no page link, no GTIN or brand + MPN, or no description. Tests updated.
 
 ## 2026-12-20 - Shopper Approved feed simplified
 

@@ -18,6 +18,7 @@ export const MIVA_HEADER_MAP: Record<string, keyof MivaLogicalRow> = {
   // Optional: not in REQUIRED_LOGICAL_FIELDS, so snapshots without this column still parse.
   PRODUCT_TYPE: "productType",
   PRODUCT_URL: "productUrl",
+  "*DF-PRODUCT_DESCRIPTION": "feedDescription",
   PRODUCT_THUMBNAIL: "thumbnailUrl",
   // Miva's native on-hand stock quantity. Informational only -- not used by matching or the rule engine.
   CURRENT_STOCK_LEVEL: "currentStockLevel",
@@ -48,6 +49,7 @@ interface MivaLogicalRow {
   dsInvMgt: string;
   productType: string;
   productUrl: string;
+  feedDescription: string;
   thumbnailUrl: string;
   active: string;
   parentCode: string;
@@ -144,6 +146,7 @@ export function parseMivaSnapshotCsv(fileContent: string): ParsedMivaCsv {
     currentDsInvMgt: get(record, "dsInvMgt"),
     productType: get(record, "productType"),
     productUrl: get(record, "productUrl"),
+    feedDescription: get(record, "feedDescription"),
     thumbnailUrl: get(record, "thumbnailUrl"),
     active: get(record, "active"),
     parentCode: get(record, "parentCode"),

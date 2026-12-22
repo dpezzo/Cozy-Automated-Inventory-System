@@ -680,10 +680,12 @@ export interface ShopperApprovedFeedStatus {
   counts: {
     rows: number;
     normals: number;
+    variants: number;
     parents: number;
     missingImage: number;
     missingUrl: number;
     missingIdentifier: number;
+    missingDescription: number;
   } | null;
   problem: string | null;
 }

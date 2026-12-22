@@ -9,25 +9,37 @@ import { ensureAutopilotUser } from "../autopilot/processMessage";
 import { pullMivaSnapshotFromApi } from "../miva/mivaProducts";
 
 /**
- * Product feed for Shopper Approved (Darren, 2026-12-19; simplified 2026-12-20 after Cale
- * said only a product code, name and image are needed). Shopper Approved reads a CSV from a
+ * Product feed for Shopper Approved (Darren, 2026-12-19). Shopper Approved reads a CSV from a
  * link once a week, so the hub serves one at a secret link, built from the newest LIVE Miva
- * catalog snapshot. Included: every ACTIVE Normal product and ACTIVE Parent product, and
- * nothing else (no variants). Columns: id (the Miva product code), title (the product name),
- * brand, link (the product page URL), image_link (the thumbnail), mpn and gtin, all from the
- * catalog snapshot. Shopper Approved needs brand + MPN, or a GTIN, on every product.
+ * catalog snapshot.
+ *
+ * Shopper Approved's rules (support, 2026-12-21, and its "Product Feeds explained" article):
+ * list products at the child (variant) level with an item group (parent) ID, never reuse a
+ * parent code as a child ID, and give every product a page URL and either a GTIN or a brand
+ * plus an MPN. So the feed holds: every ACTIVE Normal product; every ACTIVE Variant whose
+ * parent is an ACTIVE Parent (item_group_id = the parent code); and an ACTIVE Parent only when
+ * it has no active variants (so a parent code is never both a row and a group ID).
+ *
+ * Columns: id (Miva product code), title, description (the *DF-PRODUCT_DESCRIPTION custom
+ * field, plain text; recommended, often blank), brand, link (product page URL; a variant's
+ * link opens its parent's page), image_link (thumbnail), mpn, item_group_id, gtin. A variant
+ * with no brand of its own uses its parent's brand.
  */
-export const FEED_HEADERS = ["id", "title", "brand", "link", "image_link", "mpn", "gtin"] as const;
+export const FEED_HEADERS = ["id", "title", "description", "brand", "link", "image_link", "mpn", "item_group_id", "gtin"] as const;
 
 export interface FeedCounts {
   rows: number;
   normals: number;
+  variants: number;
+  /** Parents listed because they have no active variants. */
   parents: number;
   missingImage: number;
   /** No product page URL in Miva (Shopper Approved requires one). */
   missingUrl: number;
   /** Neither a GTIN nor both a brand and an MPN (Shopper Approved requires one or the other). */
   missingIdentifier: number;
+  /** No feed description in Miva (recommended, not required). */
+  missingDescription: number;
 }
 
 export interface FeedBuild {
@@ -45,26 +57,49 @@ export function buildFeedFromRows(rows: MivaRawRow[]): FeedBuild {
     return "normal";
   };
 
-  const counts: FeedCounts = { rows: 0, normals: 0, parents: 0, missingImage: 0, missingUrl: 0, missingIdentifier: 0 };
+  const activeParents = new Map<string, MivaRawRow>();
+  for (const r of rows) {
+    if (r.productCode && kind(r) === "parent" && isActive(r.active) && !activeParents.has(r.productCode)) {
+      activeParents.set(r.productCode, r);
+    }
+  }
+  const listableVariant = (r: MivaRawRow) =>
+    kind(r) === "variant" && isActive(r.active) && activeParents.has((r.parentCode ?? "").trim());
+  const parentsWithVariants = new Set<string>();
+  for (const r of rows) if (r.productCode && listableVariant(r)) parentsWithVariants.add((r.parentCode ?? "").trim());
+
+  const counts: FeedCounts = {
+    rows: 0, normals: 0, variants: 0, parents: 0,
+    missingImage: 0, missingUrl: 0, missingIdentifier: 0, missingDescription: 0,
+  };
   const seen = new Set<string>();
   const records: string[][] = [];
   for (const r of rows) {
-    if (!r.productCode || seen.has(r.productCode)) continue;
+    if (!r.productCode || seen.has(r.productCode) || !isActive(r.active)) continue;
     const k = kind(r);
-    if (k === "variant" || !isActive(r.active)) continue;
+    let parent: MivaRawRow | undefined;
+    if (k === "variant") {
+      if (!listableVariant(r)) continue;
+      parent = activeParents.get((r.parentCode ?? "").trim());
+    } else if (k === "parent" && parentsWithVariants.has(r.productCode)) {
+      continue;
+    }
     seen.add(r.productCode);
     const image = (r.thumbnailUrl ?? "").trim();
-    if (!image) counts.missingImage++;
-    counts.rows++;
-    if (k === "parent") counts.parents++;
-    else counts.normals++;
     const url = (r.productUrl ?? "").trim();
-    const brand = (r.brandRaw ?? "").trim();
+    const brand = (r.brandRaw ?? "").trim() || (parent?.brandRaw ?? "").trim();
     const mpn = (r.mpnRaw ?? "").trim();
     const gtin = (r.gtinRaw ?? "").trim();
+    const description = (r.feedDescription ?? "").trim() || (parent?.feedDescription ?? "").trim();
+    if (!image) counts.missingImage++;
     if (!url) counts.missingUrl++;
     if (!gtin && !(brand && mpn)) counts.missingIdentifier++;
-    records.push([r.productCode, r.productName.trim(), brand, url, image, mpn, gtin]);
+    if (!description) counts.missingDescription++;
+    counts.rows++;
+    if (k === "variant") counts.variants++;
+    else if (k === "parent") counts.parents++;
+    else counts.normals++;
+    records.push([r.productCode, r.productName.trim(), description, brand, url, image, mpn, parent ? parent.productCode : "", gtin]);
   }
   return { csv: stringify([[...FEED_HEADERS], ...records]), counts };
 }
