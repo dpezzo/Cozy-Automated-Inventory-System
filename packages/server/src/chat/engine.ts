@@ -1,0 +1,93 @@
+import { extractContactToken, isBroadAirflowQuestion } from "./prompt";
+import { ModelBusyError, type ChatModel } from "./model";
+import { costUsd, type TokenUsage } from "./pricing";
+import { validateMessages, type ChatMessage } from "./validation";
+import type { DailyCap, WindowLimiter } from "./limits";
+
+export const MESSAGES = {
+  tooFast: "You're sending messages too quickly. Please wait a minute and try again.",
+  busy: "The assistant is busy right now. Please try again in a moment.",
+  empty: "The assistant returned an empty reply. Please try again.",
+  unavailable: "Sorry, our product assistant is unavailable right now. Please use the contact page and we'll get back to you.",
+  dailyLimit: "The assistant has reached its limit for today. Please use the contact page and we'll get back to you.",
+  off: "The assistant is not available right now. Please use the contact page and we'll get back to you.",
+} as const;
+
+export interface ChatRecord {
+  messages: ChatMessage[];
+  reply: string;
+  suggestContact: boolean;
+  model: string | null;
+  usage: TokenUsage | null;
+  costUsd: number | null;
+  shortcut: boolean;
+}
+
+export interface EngineDeps {
+  model: ChatModel;
+  systemPrompt: () => string | Promise<string>;
+  isEnabled: () => boolean | Promise<boolean>;
+  perVisitor: WindowLimiter;
+  dailyCap: DailyCap;
+  /** Return false once this month's spend cap is reached. */
+  spendAllowed?: () => boolean | Promise<boolean>;
+  /** Fixed answer for general airflow questions (skips the model). */
+  airflowReply?: string;
+  maxConcurrent?: number;
+  maxTokens?: number;
+  /** Called after every handled chat so the caller can save the transcript. Failures here never reach the visitor. */
+  record?: (record: ChatRecord) => void | Promise<void>;
+  target: string;
+}
+
+export interface ChatResult {
+  status: number;
+  body: { reply?: string; suggestContact?: boolean; error?: string };
+}
+
+export function createChatEngine(deps: EngineDeps) {
+  let inFlight = 0;
+  const maxConcurrent = deps.maxConcurrent ?? 4;
+  const maxTokens = deps.maxTokens ?? 1024;
+
+  async function save(record: ChatRecord) {
+    try {
+      await deps.record?.(record);
+    } catch {
+      // A logging problem must never break a visitor's chat.
+    }
+  }
+
+  return async function handleChat(input: { messages: unknown; visitorKey: string }): Promise<ChatResult> {
+    const checked = validateMessages(input.messages);
+    if (!checked.ok) return { status: 400, body: { error: checked.error } };
+    const messages = checked.messages;
+
+    if (!(await deps.isEnabled())) return { status: 503, body: { error: MESSAGES.off, suggestContact: true } as ChatResult["body"] };
+    if (!deps.perVisitor.allow(input.visitorKey)) return { status: 429, body: { error: MESSAGES.tooFast } };
+    if (!deps.dailyCap.allow(deps.target)) return { status: 429, body: { error: MESSAGES.dailyLimit } };
+    if (deps.spendAllowed && !(await deps.spendAllowed())) return { status: 503, body: { error: MESSAGES.off } };
+    if (inFlight >= maxConcurrent) return { status: 503, body: { error: MESSAGES.busy } };
+
+    const latest = messages.at(-1)?.content ?? "";
+    if (deps.airflowReply && isBroadAirflowQuestion(latest)) {
+      await save({ messages, reply: deps.airflowReply, suggestContact: false, model: null, usage: null, costUsd: null, shortcut: true });
+      return { status: 200, body: { reply: deps.airflowReply, suggestContact: false } };
+    }
+
+    inFlight += 1;
+    try {
+      const result = await deps.model.complete({ system: await deps.systemPrompt(), messages, maxTokens });
+      if (result.refused) return { status: 502, body: { error: MESSAGES.unavailable } };
+      const { reply, suggestContact } = extractContactToken(result.text);
+      if (!reply) return { status: 502, body: { error: MESSAGES.empty } };
+      await save({ messages, reply, suggestContact, model: result.model, usage: result.usage, costUsd: costUsd(result.model, result.usage), shortcut: false });
+      return { status: 200, body: { reply, suggestContact } };
+    } catch (err) {
+      if (err instanceof ModelBusyError) return { status: 503, body: { error: MESSAGES.busy } };
+      return { status: 502, body: { error: MESSAGES.unavailable } };
+    } finally {
+      inFlight -= 1;
+    }
+  };
+}
