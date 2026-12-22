@@ -16,9 +16,11 @@ import { pullMivaSnapshotFromApi } from "../miva/mivaProducts";
  * Shopper Approved's rules (support, 2026-12-21, and its "Product Feeds explained" article):
  * list products at the child (variant) level with an item group (parent) ID, never reuse a
  * parent code as a child ID, and give every product a page URL and either a GTIN or a brand
- * plus an MPN. So the feed holds: every ACTIVE Normal product; every ACTIVE Variant whose
- * parent is an ACTIVE Parent (item_group_id = the parent code); and an ACTIVE Parent only when
- * it has no active variants (so a parent code is never both a row and a group ID).
+ * plus an MPN. So the feed holds: every ACTIVE Normal product; every Variant whose parent is an
+ * ACTIVE Parent (item_group_id = the parent code), except variants whose simple inventory says
+ * NO LONGER AVAILABLE; and an ACTIVE Parent only when it has no such variants (so a parent code
+ * is never both a row and a group ID). Miva variants are always inactive themselves (only
+ * Parent and Normal products can be active), so a variant is judged by its parent.
  *
  * Columns: id (Miva product code), title, description (the *DF-PRODUCT_DESCRIPTION custom
  * field, plain text; recommended, often blank), brand, link (product page URL; a variant's
@@ -31,7 +33,7 @@ export interface FeedCounts {
   rows: number;
   normals: number;
   variants: number;
-  /** Parents listed because they have no active variants. */
+  /** Parents listed because they have no listable variants. */
   parents: number;
   missingImage: number;
   /** No product page URL in Miva (Shopper Approved requires one). */
@@ -64,7 +66,9 @@ export function buildFeedFromRows(rows: MivaRawRow[]): FeedBuild {
     }
   }
   const listableVariant = (r: MivaRawRow) =>
-    kind(r) === "variant" && isActive(r.active) && activeParents.has((r.parentCode ?? "").trim());
+    kind(r) === "variant" &&
+    activeParents.has((r.parentCode ?? "").trim()) &&
+    (r.currentSimpleInventory ?? "").trim().toUpperCase() !== "NO LONGER AVAILABLE";
   const parentsWithVariants = new Set<string>();
   for (const r of rows) if (r.productCode && listableVariant(r)) parentsWithVariants.add((r.parentCode ?? "").trim());
 
@@ -75,8 +79,9 @@ export function buildFeedFromRows(rows: MivaRawRow[]): FeedBuild {
   const seen = new Set<string>();
   const records: string[][] = [];
   for (const r of rows) {
-    if (!r.productCode || seen.has(r.productCode) || !isActive(r.active)) continue;
+    if (!r.productCode || seen.has(r.productCode)) continue;
     const k = kind(r);
+    if (k !== "variant" && !isActive(r.active)) continue;
     let parent: MivaRawRow | undefined;
     if (k === "variant") {
       if (!listableVariant(r)) continue;

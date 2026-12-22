@@ -50,15 +50,16 @@ describe("buildFeedFromRows", () => {
     row({ productCode: "N2", productType: "Normal", active: "false" }),
     // P1 has active variants, so it is a group ID only, never a row
     row({ productCode: "P1", productType: "Parent", brandRaw: "ParentBrand", feedDescription: "Parent text." }),
-    row({ productCode: "P1-A", productType: "Variant", parentCode: "P1", mpnRaw: "MPN-A", thumbnailUrl: "https://example.com/a.jpg" }),
-    row({ productCode: "P1-B", productType: "variant", parentCode: "P1", active: "false" }),
+    // Miva variants are always inactive themselves; they are judged by their parent
+    row({ productCode: "P1-A", productType: "Variant", parentCode: "P1", active: "false", mpnRaw: "MPN-A", thumbnailUrl: "https://example.com/a.jpg" }),
+    row({ productCode: "P1-B", productType: "variant", parentCode: "P1", active: "false", currentSimpleInventory: "NO LONGER AVAILABLE" }),
     // P2 is inactive: it and its variants are left out
     row({ productCode: "P2", productType: "Parent", active: "false" }),
-    row({ productCode: "P2-A", productType: "Variant", parentCode: "P2", active: "true" }),
+    row({ productCode: "P2-A", productType: "Variant", parentCode: "P2", active: "false" }),
     row({ productCode: "ORPHAN", productType: "Variant", parentCode: "GONE" }),
-    // P3 has no active variants, so it is listed itself
+    // P3's only variant is discontinued, so P3 is listed itself
     row({ productCode: "P3", productType: "Parent" }),
-    row({ productCode: "P3-A", productType: "Variant", parentCode: "P3", active: "false" }),
+    row({ productCode: "P3-A", productType: "Variant", parentCode: "P3", active: "false", currentSimpleInventory: "NO LONGER AVAILABLE" }),
     row({ productCode: "N3", productType: "Normal", thumbnailUrl: "", productUrl: "" }),
     row({ productCode: "N1", productType: "Normal" }),
   ];
@@ -70,7 +71,7 @@ describe("buildFeedFromRows", () => {
     expect(Object.keys(out[0]!)).toEqual([...FEED_HEADERS]);
   });
 
-  it("lists active normals, active variants of active parents, and parents with no active variants", () => {
+  it("lists active normals, variants of active parents that are still available, and parents with no such variants", () => {
     expect(out.map((r) => r.id)).toEqual(["N1", "P1-A", "P3", "N3"]);
     expect(counts).toEqual({
       rows: 4, normals: 2, variants: 1, parents: 1,

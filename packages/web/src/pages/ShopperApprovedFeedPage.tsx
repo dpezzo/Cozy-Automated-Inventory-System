@@ -130,7 +130,7 @@ export default function ShopperApprovedFeedPage() {
             <>
               <p>
                 <strong>{c.rows.toLocaleString()}</strong> active products: {c.normals.toLocaleString()} normal,{" "}
-                {c.variants.toLocaleString()} variant (grouped under their parent) and {c.parents.toLocaleString()} parent with no active
+                {c.variants.toLocaleString()} variant (grouped under their parent) and {c.parents.toLocaleString()} parent with no available
                 variants. Each row has the product code, name, description, brand, page link, image, MPN, group ID and GTIN. From the
                 live Miva catalog pulled {status.snapshot ? formatEastern(status.snapshot.uploadedAt) : ""}.
               </p>
