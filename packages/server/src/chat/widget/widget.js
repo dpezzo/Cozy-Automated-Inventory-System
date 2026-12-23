@@ -146,6 +146,8 @@
   function mapPath(path, links) {
     var m = /^\/product\/([a-z0-9-]+)$/.exec(path);
     if (m) return links.products && Object.prototype.hasOwnProperty.call(links.products, m[1]) ? sameOriginHref(links.products[m[1]]) : null;
+    // Order lookups are not built yet, so "your order history" goes to the page where a shopper checks their own order.
+    if (/^\/order-status\/?$/i.test(path)) return sameOriginHref(links.orderStatusUrl);
     // The bot sometimes writes a made-up contact link ("/contact"); send it to this site's real contact page.
     if (/^\/contact(?:-us)?(?:\.html)?\/?$/i.test(path)) return sameOriginHref(links.contactUrl);
     m = /^\/products(?:#([a-z0-9-]+))?$/.exec(path);

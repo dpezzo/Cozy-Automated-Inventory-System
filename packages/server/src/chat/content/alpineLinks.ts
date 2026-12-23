@@ -9,6 +9,8 @@
  */
 export interface ChatLinks {
   contactUrl: string | null;
+  /** Where a shopper checks an order themselves (signs in to see it). Used until the bot can look orders up. */
+  orderStatusUrl?: string | null;
   phone: string;
   series: Record<string, string>;
   products: Record<string, string>;
@@ -16,6 +18,7 @@ export interface ChatLinks {
 
 export const ALPINE_LINKS: ChatLinks = {
   contactUrl: "/contact-us.html",
+  orderStatusUrl: "/order-history-list.html",
   phone: "800-964-3095",
   series: {
     "": "/alpine-dryers.html",
