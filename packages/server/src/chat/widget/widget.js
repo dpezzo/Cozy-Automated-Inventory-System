@@ -146,6 +146,8 @@
   function mapPath(path, links) {
     var m = /^\/product\/([a-z0-9-]+)$/.exec(path);
     if (m) return links.products && Object.prototype.hasOwnProperty.call(links.products, m[1]) ? sameOriginHref(links.products[m[1]]) : null;
+    // The bot sometimes writes a made-up contact link ("/contact"); send it to this site's real contact page.
+    if (/^\/contact(?:-us)?(?:\.html)?\/?$/i.test(path)) return sameOriginHref(links.contactUrl);
     m = /^\/products(?:#([a-z0-9-]+))?$/.exec(path);
     if (m) {
       var slug = m[1] || "";

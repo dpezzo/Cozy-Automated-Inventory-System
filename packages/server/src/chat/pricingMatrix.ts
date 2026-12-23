@@ -21,7 +21,8 @@ export function shouldIncludePricingMatrix(input: string): boolean {
   const mentionsPricing = /\b(price|prices|pricing|cost|costs)\b/.test(normalized);
   const asksForComparison =
     /\b(compare|comparison|overview)\b/.test(normalized) || /\bcompetitor(?:'s|s)?\s+(?:price|prices|pricing|cost|costs)\b/.test(normalized);
-  return (asksForFormat && mentionsPricing) || (asksForComparison && mentionsPricing);
+  // A table/chart request next to a comparison ("compare the lines in a table") also gets the approved table, even with no price word.
+  return (asksForFormat && mentionsPricing) || (asksForComparison && mentionsPricing) || (asksForFormat && asksForComparison);
 }
 
 const dollars = (n: number | string) => (typeof n === "number" ? `$${n.toLocaleString("en-US")}` : String(n).startsWith("$") ? String(n) : `$${n}`);

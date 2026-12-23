@@ -24,6 +24,8 @@ describe("pricing table", () => {
     expect(shouldIncludePricingMatrix("compare prices please")).toBe(true);
     expect(shouldIncludePricingMatrix("what is the price of the PRO 6")).toBe(false);
     expect(shouldIncludePricingMatrix("show me a table of boot sizes")).toBe(false);
+    expect(shouldIncludePricingMatrix("Compare the PRO, Black Diamond, Zephyr and Fire & Rescue lines in a table.")).toBe(true);
+    expect(shouldIncludePricingMatrix("compare the PRO and Black Diamond")).toBe(false);
   });
 
   it("takes Alpine prices from the product list and drops rows it cannot back up", () => {
