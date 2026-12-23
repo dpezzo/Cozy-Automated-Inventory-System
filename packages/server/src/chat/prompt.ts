@@ -56,9 +56,12 @@ export function buildSystemPrompt(content: PromptContent): string {
 /** The choices on the contact form's "What can we help you with?" list, keyed by the short name the bot writes in its token. */
 export const CONTACT_SUBJECTS: Record<string, string> = {
   questions: "Questions",
+  quote: "Request a Quote",
   "order-status": "Order Status",
+  shipping: "Shipping & Freight",
   returns: "Returns",
   "product-support": "Product Support",
+  feedback: "Feedback",
   other: "Other",
 };
 

@@ -58,6 +58,9 @@ describe("extractContactToken", () => {
     expect(extractContactToken("Sure.\n[CONTACT_FORM:Product-Support]").contactSubject).toBe("Product Support");
     expect(extractContactToken("Sure.\n[CONTACT_FORM:questions]").contactSubject).toBe("Questions");
     expect(extractContactToken("Sure.\n[CONTACT_FORM:other]").contactSubject).toBe("Other");
+    expect(extractContactToken("Sure.\n[CONTACT_FORM:quote]").contactSubject).toBe("Request a Quote");
+    expect(extractContactToken("Sure.\n[CONTACT_FORM:shipping]").contactSubject).toBe("Shipping & Freight");
+    expect(extractContactToken("Sure.\n[CONTACT_FORM:feedback]").contactSubject).toBe("Feedback");
   });
   it("still hands off, with no subject, when the subject is not one of the form's choices", () => {
     expect(extractContactToken("Sure.\n[CONTACT_FORM:made-up]")).toEqual({ reply: "Sure.", suggestContact: true });
