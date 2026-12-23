@@ -1,4 +1,5 @@
 import { extractContactToken, isBroadAirflowQuestion } from "./prompt";
+import type { PricingMatrix } from "./pricingMatrix";
 import { ModelBusyError, type ChatModel } from "./model";
 import { costUsd, type TokenUsage } from "./pricing";
 import { validateMessages, type ChatMessage } from "./validation";
@@ -42,6 +43,8 @@ export interface EngineDeps {
   spendAllowed?: () => boolean | Promise<boolean>;
   /** Fixed answer for general airflow questions (skips the model). */
   airflowReply?: string;
+  /** Returns the price table to show under the reply when the shopper asked for one. */
+  pricingMatrix?: (latestUserMessage: string) => Promise<PricingMatrix | undefined>;
   maxConcurrent?: number;
   maxTokens?: number;
   /** Called after every handled chat so the caller can save the transcript. Failures here never reach the visitor. */
@@ -51,7 +54,7 @@ export interface EngineDeps {
 
 export interface ChatResult {
   status: number;
-  body: { reply?: string; suggestContact?: boolean; error?: string };
+  body: { reply?: string; suggestContact?: boolean; pricingMatrix?: PricingMatrix; error?: string };
 }
 
 export function createChatEngine(deps: EngineDeps) {
@@ -64,6 +67,14 @@ export function createChatEngine(deps: EngineDeps) {
       await deps.record?.(record);
     } catch {
       // A logging problem must never break a visitor's chat.
+    }
+  }
+
+  async function tableFor(latest: string): Promise<PricingMatrix | undefined> {
+    try {
+      return await deps.pricingMatrix?.(latest);
+    } catch {
+      return undefined; // a table problem must never break the answer itself
     }
   }
 
@@ -91,7 +102,8 @@ export function createChatEngine(deps: EngineDeps) {
       const { reply, suggestContact } = extractContactToken(result.text);
       if (!reply) return { status: 502, body: { error: MESSAGES.empty } };
       await save({ meta: input.meta, messages, reply, suggestContact, model: result.model, usage: result.usage, costUsd: costUsd(result.model, result.usage), shortcut: false });
-      return { status: 200, body: { reply, suggestContact } };
+      const pricingMatrix = await tableFor(latest);
+      return { status: 200, body: { reply, suggestContact, ...(pricingMatrix ? { pricingMatrix } : {}) } };
     } catch (err) {
       if (err instanceof ModelBusyError) return { status: 503, body: { error: MESSAGES.busy } };
       return { status: 502, body: { error: MESSAGES.unavailable } };

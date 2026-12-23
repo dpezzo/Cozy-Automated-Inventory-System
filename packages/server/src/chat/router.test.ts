@@ -91,4 +91,63 @@ describe("public chat route", () => {
     expect(res.status).toBe(500);
     expect(res.body.error).toContain("unavailable");
   });
+
+  it("serves the widget script publicly with no cookie, and 404s when it is missing", async () => {
+    const { service } = recordingService();
+    const app = express();
+    app.use("/api/chat", createChatRouter(service, "salt", undefined, { widgetSource: () => "console.log('widget');" }));
+    const res = await request(app).get("/api/chat/widget.js");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("javascript");
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect(res.headers["x-content-type-options"]).toBe("nosniff");
+    expect(res.text).toContain("widget");
+    const again = await request(app).get("/api/chat/widget.js").set("If-None-Match", res.headers.etag as string);
+    expect(again.status).toBe(304);
+    const none = express();
+    none.use("/api/chat", createChatRouter(service, "salt", undefined, { widgetSource: () => null }));
+    expect((await request(none).get("/api/chat/widget.js")).status).toBe(404);
+  });
 });
+
+describe("public feedback route", () => {
+  const convo = "11111111-1111-4111-8111-111111111111";
+  function appWith(setFeedback: (t: string, c: string, n: number, r: "up" | "down") => Promise<boolean>) {
+    const { service } = recordingService();
+    const app = express();
+    app.use(express.json());
+    app.use("/api/chat", createChatRouter(service, "salt", undefined, { setFeedback: setFeedback as never }));
+    return app;
+  }
+
+  it("saves a rating for the target the website belongs to, never a cookie", async () => {
+    const calls: unknown[][] = [];
+    const app = appWith(async (...a) => { calls.push(a); return true; });
+    const res = await request(app).post("/api/chat/feedback").set("Origin", "https://dev.alpinedryers.com").send({ conversationId: convo, replyNumber: 2, rating: "down" });
+    expect(res.status).toBe(200);
+    expect(res.headers["set-cookie"]).toBeUndefined();
+    expect(res.headers["access-control-allow-origin"]).toBe("https://dev.alpinedryers.com");
+    expect(calls[0]).toEqual(["alpine-dev", convo, 2, "down"]);
+  });
+
+  it("refuses unlisted websites, bad input, and reports a reply that is not there", async () => {
+    const app = appWith(async () => false);
+    const good = { conversationId: convo, replyNumber: 1, rating: "up" };
+    expect((await request(app).post("/api/chat/feedback").set("Origin", "https://evil.example.com").send(good)).status).toBe(403);
+    expect((await request(app).post("/api/chat/feedback").send(good)).status).toBe(403);
+    for (const bad of [{ ...good, rating: "meh" }, { ...good, replyNumber: 0 }, { ...good, replyNumber: 1.5 }, { ...good, conversationId: "not-a-uuid" }]) {
+      expect((await request(app).post("/api/chat/feedback").set("Origin", "https://alpinedryers.com").send(bad)).status).toBe(400);
+    }
+    expect((await request(app).post("/api/chat/feedback").set("Origin", "https://alpinedryers.com").send(good)).status).toBe(404);
+  });
+
+  it("answers the preflight only for listed websites and limits how often one visitor can rate", async () => {
+    const app = appWith(async () => true);
+    expect((await request(app).options("/api/chat/feedback").set("Origin", "https://alpinedryers.com")).status).toBe(204);
+    expect((await request(app).options("/api/chat/feedback").set("Origin", "https://evil.example.com")).status).toBe(403);
+    let last = 200;
+    for (let i = 0; i < 32; i += 1) last = (await request(app).post("/api/chat/feedback").set("Origin", "https://alpinedryers.com").send({ conversationId: convo, replyNumber: 1, rating: "up" })).status;
+    expect(last).toBe(429);
+  });
+});
+

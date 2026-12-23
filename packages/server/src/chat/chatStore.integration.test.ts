@@ -93,4 +93,21 @@ describe("SqliteChatStore", () => {
     const audit = raw().prepare("SELECT action, target FROM chat_audit").all();
     expect(audit).toEqual([{ action: "purge", target: "cozy-dev" }]);
   });
+
+  it("saves a thumbs up or down on the Nth reply, only inside the right target", async () => {
+    const id = "44444444-4444-4444-8444-444444444444";
+    await store.recordExchange(exchange({ conversationId: id, userMessage: "first", reply: "one" }));
+    await store.recordExchange(exchange({ conversationId: id, userMessage: "second", reply: "two" }));
+    expect(await store.setFeedback("alpine-dev", id, 2, "down")).toBe(true);
+    expect(await store.setFeedback("alpine-dev", id, 1, "up")).toBe(true);
+    const rows = raw().prepare("SELECT content, feedback FROM chat_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY created_at, rowid").all(id);
+    expect(rows.map((r) => [r.content, r.feedback])).toEqual([["one", "up"], ["two", "down"]]);
+    // another target's conversation is never touched, and a reply that does not exist is reported
+    expect(await store.setFeedback("alpine-live", id, 1, "down")).toBe(false);
+    expect(await store.setFeedback("alpine-dev", id, 3, "down")).toBe(false);
+    expect(await store.setFeedback("alpine-dev", "99999999-9999-4999-8999-999999999999", 1, "down")).toBe(false);
+    const userRows = raw().prepare("SELECT feedback FROM chat_messages WHERE conversation_id = ? AND role = 'user'").all(id);
+    expect(userRows.every((r) => r.feedback === null)).toBe(true);
+  });
 });
+

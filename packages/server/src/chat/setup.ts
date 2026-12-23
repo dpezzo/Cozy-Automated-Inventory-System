@@ -7,9 +7,25 @@ import { createAnthropicModel } from "./model";
 import { startChatPurgeJob } from "./purge";
 import { createChatRouter } from "./router";
 import { createChatService } from "./service";
-import { isChatEnabled } from "./chatSettings";
+import { getRetentionDays, isChatEnabled } from "./chatSettings";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { getLinks } from "./links";
 import { FONT_STACKS, getStyle } from "./style";
 import { PostgresChatStore, SqliteChatStore, type ChatStore } from "./store";
+
+/** The widget script is a plain file next to this one (copied into dist by the build). Read once, on first request. */
+let widgetCache: string | null | undefined;
+function readWidgetSource(): string | null {
+  if (widgetCache === undefined) {
+    try {
+      widgetCache = readFileSync(path.join(__dirname, "widget", "widget.js"), "utf8");
+    } catch {
+      widgetCache = null;
+    }
+  }
+  return widgetCache;
+}
 
 /**
  * Connects the chat module to the hub: mounts the public chat route and starts the cleanup job. Everything here
@@ -35,10 +51,25 @@ export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Pr
     const salt = process.env.CHAT_VISITOR_SALT ?? process.env.SESSION_SECRET ?? "chat";
     app.use(
       "/api/chat",
-      createChatRouter(service, salt, async (target) => {
-        const style = await getStyle(target);
-        return { target, enabled: await isChatEnabled(target), style, fontStack: FONT_STACKS[style.fontFamily] };
-      }),
+      createChatRouter(
+        service,
+        salt,
+        async (target) => {
+          const style = await getStyle(target);
+          return {
+            target,
+            enabled: await isChatEnabled(target),
+            style,
+            fontStack: FONT_STACKS[style.fontFamily],
+            links: getLinks(target),
+            retentionDays: await getRetentionDays(target),
+          };
+        },
+        {
+          setFeedback: (target, conversationId, replyNumber, rating) => store.setFeedback(target, conversationId, replyNumber, rating),
+          widgetSource: readWidgetSource,
+        },
+      ),
     );
     const purge = startChatPurgeJob(store);
     // eslint-disable-next-line no-console

@@ -19,8 +19,9 @@ describe("convertReplitKnowledge", () => {
     expect(phoneNumbersToConfirm.join(" ")).not.toContain("964-3095");
   });
 
-  it("drops the pricing matrix, which will come from the price-comparison file later", () => {
-    expect(Object.keys(convertReplitKnowledge(replit).content)).not.toContain("pricingMatrix");
+  it("keeps the pricing table so the widget can show it (the later price-comparison file will refresh its rows)", () => {
+    expect(convertReplitKnowledge(replit).content.pricingMatrix).toEqual({ rows: [] });
+    expect(convertReplitKnowledge({ ...replit, pricingMatrix: undefined }).content.pricingMatrix).toBeUndefined();
   });
 
   it("rejects knowledge with a broken product", () => {
@@ -35,6 +36,8 @@ describe("editable content", () => {
     const prompt = toPromptContent("RULES", parsed);
     expect(prompt.rules).toBe("RULES");
     expect(prompt.products[0]?.code).toBe("pro6");
+    // the table is drawn by the widget, so it is not described to the model
+    expect(Object.keys(prompt)).not.toContain("pricingMatrix");
   });
 
   it("refuses content that is not valid", () => {

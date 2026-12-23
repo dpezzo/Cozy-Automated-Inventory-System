@@ -19,6 +19,13 @@ export const editableContentSchema = z.object({
   products: z.array(productSchema),
   faqs: z.array(z.object({ q: z.string(), a: z.string() })),
   approvedAnswers: z.array(z.object({ question: z.string().min(1), answer: z.string().min(1) })).optional(),
+  /** The price comparison table shown when a shopper asks for one. Alpine rows name a product code; competitor rows carry a typed price. */
+  pricingMatrix: z
+    .object({
+      note: z.string().optional(),
+      rows: z.array(z.object({ brandProduct: z.string().min(1), capacity: z.string(), listedPrice: z.string().optional(), productCode: z.string().optional() })),
+    })
+    .optional(),
 });
 
 export type EditableContent = z.infer<typeof editableContentSchema>;
@@ -28,7 +35,9 @@ export function parseEditableContent(json: string): EditableContent {
 }
 
 export function toPromptContent(rules: string, editable: EditableContent): PromptContent {
-  return { rules, ...editable, products: editable.products as ProductEntry[] };
+  // The pricing table is drawn by the widget, not described to the model.
+  const { pricingMatrix: _table, ...rest } = editable;
+  return { rules, ...rest, products: editable.products as ProductEntry[] };
 }
 
 export const OLD_TOLL_FREE = "800-340-1528";
@@ -51,6 +60,7 @@ export function convertReplitKnowledge(raw: unknown): { content: EditableContent
     competitor: ((src.competitorData as string[] | undefined) ?? []).map(fixLine),
     products: src.products ?? [],
     faqs: src.faqs ?? [],
+    pricingMatrix: src.pricingMatrix ?? undefined,
   });
   const text = JSON.stringify(content);
   const found = new Set((text.match(/(?:\+?1[-. ]?)?\(?\b\d{3}\)?[-. ]\d{3}[-. ]\d{4}\b/g) ?? []).map((s) => s.trim()));

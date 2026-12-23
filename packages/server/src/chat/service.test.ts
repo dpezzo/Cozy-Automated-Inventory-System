@@ -22,6 +22,7 @@ function fakeStore(published: Record<string, string> = { "alpine-dev": content }
     saveContentVersion: async () => "id",
     spendSince: async () => spent,
     purgeOlderThan: async () => 0,
+    setFeedback: async () => true,
     audit: async () => undefined,
   };
   return { store, saved };

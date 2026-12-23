@@ -35,6 +35,11 @@ export interface ChatStore {
   /** Dollars spent on AI answers since the given time, across every target. */
   spendSince(sinceIso: string): Promise<number>;
   purgeOlderThan(target: string, cutoffIso: string): Promise<number>;
+  /**
+   * Records a shopper's thumbs up or down on the Nth assistant reply (1 is the first) of one conversation. Only
+   * touches a conversation that belongs to the given target; returns false when there is no such reply.
+   */
+  setFeedback(target: string, conversationId: string, replyNumber: number, rating: "up" | "down"): Promise<boolean>;
   audit(target: string, actor: string, action: string, detail?: string): Promise<void>;
 }
 
@@ -114,6 +119,18 @@ export class SqliteChatStore implements ChatStore {
     return Number(result.changes);
   }
 
+  async setFeedback(target: string, conversationId: string, replyNumber: number, rating: "up" | "down"): Promise<boolean> {
+    const convo = this.db.prepare("SELECT target FROM chat_conversations WHERE id = ?").get(conversationId) as { target: string } | undefined;
+    if (!convo || convo.target !== target) return false;
+    const replies = this.db
+      .prepare("SELECT id FROM chat_messages WHERE conversation_id = ? AND role = 'assistant' ORDER BY created_at, rowid")
+      .all(conversationId) as { id: string }[];
+    const reply = replies[replyNumber - 1];
+    if (!reply) return false;
+    this.db.prepare("UPDATE chat_messages SET feedback = ? WHERE id = ?").run(rating, reply.id);
+    return true;
+  }
+
   async audit(target: string, actor: string, action: string, detail?: string): Promise<void> {
     this.db
       .prepare("INSERT INTO chat_audit (id, target, actor, action, detail, created_at) VALUES (?,?,?,?,?,?)")
@@ -178,6 +195,18 @@ export class PostgresChatStore implements ChatStore {
   async purgeOlderThan(target: string, cutoffIso: string): Promise<number> {
     const r = await this.pool.query("DELETE FROM chat_conversations WHERE target = $1 AND last_message_at < $2", [target, cutoffIso]);
     return r.rowCount ?? 0;
+  }
+
+  async setFeedback(target: string, conversationId: string, replyNumber: number, rating: "up" | "down"): Promise<boolean> {
+    const replies = await this.pool.query<{ id: string }>(
+      `SELECT m.id FROM chat_messages m JOIN chat_conversations c ON c.id = m.conversation_id
+       WHERE m.conversation_id = $1 AND c.target = $2 AND m.role = 'assistant' ORDER BY m.created_at, m.id`,
+      [conversationId, target],
+    );
+    const reply = replies.rows[replyNumber - 1];
+    if (!reply) return false;
+    await this.pool.query("UPDATE chat_messages SET feedback = $1 WHERE id = $2", [rating, reply.id]);
+    return true;
   }
 
   async audit(target: string, actor: string, action: string, detail?: string): Promise<void> {
