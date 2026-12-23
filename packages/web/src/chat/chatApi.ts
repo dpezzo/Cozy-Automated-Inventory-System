@@ -45,6 +45,16 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** One answer from the Answers screen's test box. Nothing here is saved as a transcript. */
+export interface TestChatReply {
+  reply: string;
+  suggestContact: boolean;
+  shortcut?: boolean;
+  model?: string;
+  costUsd?: number | null;
+  tested: { source: "draft" | "published"; versionId: string; savedAt: string };
+}
+
 const send = (method: string, body: unknown): RequestInit => ({ method, body: JSON.stringify(body) });
 
 export interface TargetSummary {
@@ -229,6 +239,8 @@ export const chatApi = {
     call<{ id: string }>(`${t(target)}/content/publish`, send("POST", { versionId, confirmTarget })),
   restore: (target: ChatTarget, versionId: string, confirmTarget: string) =>
     call<{ id: string }>(`${t(target)}/content/restore`, send("POST", { versionId, confirmTarget })),
+  testChat: (target: ChatTarget, source: "draft" | "published", messages: { role: "user" | "assistant"; content: string }[]) =>
+    call<TestChatReply>(`${t(target)}/test-chat`, send("POST", { source, messages })),
   copyFrom: (target: ChatTarget, fromTarget: ChatTarget) =>
     call<{ id: string }>(`${t(target)}/content/copy-from`, send("POST", { fromTarget })),
   saveSettings: (target: ChatTarget, body: { enabled?: boolean; retentionDays?: number; confirmTarget: string }) =>

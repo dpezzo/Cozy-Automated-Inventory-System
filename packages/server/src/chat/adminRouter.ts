@@ -26,6 +26,8 @@ export interface ChatAdminDeps {
   /** Finds the signed-in person. The route is mounted behind the hub's sign-in, so this is only the permission check. */
   resolveUser: (req: Request) => Promise<AdminUser | null>;
   now?: () => number;
+  /** Tries one question against a version's content without saving a transcript. Absent when chat could not start. */
+  testChat?: (target: ChatTarget, input: { contentJson: string; messages: unknown; key: string }) => Promise<{ status: number; body: Record<string, unknown> }>;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -264,6 +266,27 @@ export function createChatAdminRouter(deps: ChatAdminDeps) {
     await store.audit(target, actorOf(req), action, `${action === "restore" ? "Restored" : "Published"} version ${version.id} as ${id}`);
     res.json({ id });
   }
+
+  /** The test box: asks the bot a question using the draft (or the published answers) and never saves a transcript. */
+  router.post(
+    "/:target/test-chat",
+    wrap(async (req, res) => {
+      const target = targetOf(req);
+      if (!deps.testChat) throw new Refusal(503, "UNAVAILABLE", "Chat could not start on this server, so the test box is off.");
+      const source = req.body?.source === "published" ? "published" : "draft";
+      const version = source === "published" ? await admin.latestPublished(target) : await admin.latestDraft(target);
+      if (!version) {
+        throw new Refusal(409, "NO_VERSION", source === "draft" ? "There is no saved draft to try. Save a draft first, or test the published answers." : "Nothing has been published for this target yet.");
+      }
+      const result = await deps.testChat(target, { contentJson: version.content, messages: req.body?.messages, key: actorOf(req) });
+      if (result.status !== 200) {
+        // The screens show `message`, so a refusal such as "no AI key yet" reads as a sentence rather than a status text.
+        res.status(result.status).json({ error: "TEST_FAILED", message: String(result.body.error ?? "The test could not be run.") });
+        return;
+      }
+      res.json({ ...result.body, tested: { source, versionId: version.id, savedAt: version.createdAt } });
+    }),
+  );
 
   router.post("/:target/content/publish", wrap((req, res) => publishCopy(req, res, "publish")));
   router.post("/:target/content/restore", wrap((req, res) => publishCopy(req, res, "restore")));

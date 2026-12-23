@@ -47,6 +47,7 @@ export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Pr
     const adminRouter = createChatAdminRouter({
       store,
       admin: adminStore,
+      testChat: (target, input) => service.testChat(target, input),
       resolveUser: async (req) => {
         if (!req.session?.userId) return null;
         const user = await getRepository().findUserById(req.session.userId);

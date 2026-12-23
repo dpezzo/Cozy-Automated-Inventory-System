@@ -80,3 +80,47 @@ describe("chat service", () => {
     expect(systems[1]).toBe(systems[0]);
   });
 });
+
+describe("chat service test box", () => {
+  const draft = JSON.stringify({ dataSheet: ["DRAFT-ONLY-LINE"], competitor: [], products: [], faqs: [] });
+  const msgs = [{ role: "user", content: "price of the PRO 6?" }];
+
+  it("answers from the content it is given, works while the target is off, and saves nothing", async () => {
+    const { store, saved } = fakeStore();
+    const systems: string[] = [];
+    const service = createChatService({ store, model: fakeModel(systems), isEnabled: async () => false, monthlyCapUsd: async () => 25 });
+    const result = await service.testChat("alpine-dev", { contentJson: draft, messages: msgs, key: "cale@example.com" });
+    expect(result.status).toBe(200);
+    expect(result.body.reply).toBe("The PRO 6-Pair is $1,949.");
+    expect(result.body.costUsd).toBeGreaterThan(0);
+    expect(systems[0]).toContain("DRAFT-ONLY-LINE");
+    expect(systems[0]).toContain("800-964-3095");
+    expect(saved).toHaveLength(0);
+  });
+
+  it("refuses without an AI key, for a store with no rules, on bad input, over the cap, and over the per-person limit", async () => {
+    const { store } = fakeStore();
+    const noKey = createChatService({ store, model: null, monthlyCapUsd: async () => 25 });
+    expect((await noKey.testChat("alpine-dev", { contentJson: draft, messages: msgs, key: "a" })).status).toBe(503);
+    const service = createChatService({ store, model: fakeModel(), monthlyCapUsd: async () => 25 });
+    expect((await service.testChat("cozy-dev", { contentJson: draft, messages: msgs, key: "a" })).status).toBe(409);
+    expect((await service.testChat("alpine-dev", { contentJson: draft, messages: [], key: "a" })).status).toBe(400);
+    expect((await service.testChat("alpine-dev", { contentJson: "not json", messages: msgs, key: "a" })).status).toBe(400);
+    const { store: spent } = fakeStore(undefined, 25.5);
+    const capped = createChatService({ store: spent, model: fakeModel(), monthlyCapUsd: async () => 25 });
+    expect((await capped.testChat("alpine-dev", { contentJson: draft, messages: msgs, key: "a" })).status).toBe(503);
+    let last = 200;
+    for (let i = 0; i < 21; i += 1) last = (await service.testChat("alpine-dev", { contentJson: draft, messages: msgs, key: "busy-person" })).status;
+    expect(last).toBe(429);
+  });
+
+  it("uses the fixed airflow answer without calling the model", async () => {
+    const { store } = fakeStore();
+    const systems: string[] = [];
+    const service = createChatService({ store, model: fakeModel(systems), monthlyCapUsd: async () => 25 });
+    const result = await service.testChat("alpine-dev", { contentJson: draft, messages: [{ role: "user", content: "how does airflow work?" }], key: "a" });
+    expect(result.body.shortcut).toBe(true);
+    expect(systems).toHaveLength(0);
+  });
+});
+

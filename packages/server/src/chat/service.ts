@@ -1,9 +1,11 @@
 import { alpineRules, BROAD_AIRFLOW_REPLY } from "./content/alpineRules";
 import { parseEditableContent, toPromptContent } from "./content";
-import { createChatEngine, type ChatMeta, type ChatRecord, type ChatResult } from "./engine";
+import { createChatEngine, MESSAGES, type ChatMeta, type ChatRecord, type ChatResult } from "./engine";
 import { DailyCap, WindowLimiter } from "./limits";
-import type { ChatModel } from "./model";
-import { buildSystemPrompt } from "./prompt";
+import { ModelBusyError, type ChatModel } from "./model";
+import { costUsd } from "./pricing";
+import { buildSystemPrompt, extractContactToken, isBroadAirflowQuestion } from "./prompt";
+import { validateMessages } from "./validation";
 import { getMonthlyCapUsd, isChatEnabled } from "./chatSettings";
 import type { ChatStore } from "./store";
 import { storeOf, type ChatTarget } from "./targets";
@@ -31,8 +33,17 @@ export function monthStartIso(now: number): string {
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString();
 }
 
+/** The result of one try in the admin test box. Test chats are never saved as transcripts. */
+export interface TestChatResult {
+  status: number;
+  body: { reply?: string; suggestContact?: boolean; shortcut?: boolean; model?: string; costUsd?: number | null; error?: string };
+}
+
 export function createChatService(options: ChatServiceOptions) {
   const now = options.now ?? Date.now;
+  // Admin test box: a small per-person limit and a low parallel cap, separate from the public visitor limits.
+  const testLimiter = new WindowLimiter(20, 60_000, now);
+  let testInFlight = 0;
   const perVisitor = new WindowLimiter(options.perVisitorPerMinute ?? 10, 60_000, now);
   const dailyCap = new DailyCap(options.dailyCapPerTarget ?? 500, now);
   const engines = new Map<ChatTarget, ReturnType<typeof createChatEngine>>();
@@ -97,7 +108,49 @@ export function createChatService(options: ChatServiceOptions) {
     return engine;
   }
 
+  /**
+   * Answers one test question using the given content (a draft or the published version) with the store's locked
+   * rules. Works even when the target is switched off, because its purpose is trying answers before they go live.
+   * It still obeys the monthly spend cap. Nothing is saved to the transcripts.
+   */
+  async function testChat(target: ChatTarget, input: { contentJson: string; messages: unknown; key: string }): Promise<TestChatResult> {
+    const checked = validateMessages(input.messages);
+    if (!checked.ok) return { status: 400, body: { error: checked.error } };
+    const base = rulesFor(target, new Date(now()).getUTCFullYear());
+    if (!base) return { status: 409, body: { error: "This store has no locked behavior rules yet, so it cannot be tested." } };
+    if (!options.model) return { status: 503, body: { error: "No AI key is set on this server, so the test box cannot answer yet." } };
+    if (!testLimiter.allow(input.key)) return { status: 429, body: { error: MESSAGES.tooFast } };
+    const cap = await (options.monthlyCapUsd ?? getMonthlyCapUsd)();
+    if ((await options.store.spendSince(monthStartIso(now()))) >= cap) return { status: 503, body: { error: "The monthly AI spend cap has been reached." } };
+    if (testInFlight >= 2) return { status: 503, body: { error: MESSAGES.busy } };
+
+    const latest = checked.messages.at(-1)?.content ?? "";
+    if (base.airflowReply && isBroadAirflowQuestion(latest)) {
+      return { status: 200, body: { reply: base.airflowReply, suggestContact: false, shortcut: true, costUsd: 0 } };
+    }
+    let system: string;
+    try {
+      system = buildSystemPrompt(toPromptContent(base.rules, parseEditableContent(input.contentJson)));
+    } catch {
+      return { status: 400, body: { error: "That version's content could not be read." } };
+    }
+    testInFlight += 1;
+    try {
+      const result = await options.model.complete({ system, messages: checked.messages, maxTokens: 1024 });
+      if (result.refused) return { status: 502, body: { error: MESSAGES.unavailable } };
+      const { reply, suggestContact } = extractContactToken(result.text);
+      if (!reply) return { status: 502, body: { error: MESSAGES.empty } };
+      return { status: 200, body: { reply, suggestContact, shortcut: false, model: result.model, costUsd: costUsd(result.model, result.usage) } };
+    } catch (err) {
+      if (err instanceof ModelBusyError) return { status: 503, body: { error: MESSAGES.busy } };
+      return { status: 502, body: { error: MESSAGES.unavailable } };
+    } finally {
+      testInFlight -= 1;
+    }
+  }
+
   return {
+    testChat,
     handle(target: ChatTarget, input: { messages: unknown; visitorKey: string; meta?: ChatMeta }): Promise<ChatResult> {
       return engineFor(target)(input);
     },

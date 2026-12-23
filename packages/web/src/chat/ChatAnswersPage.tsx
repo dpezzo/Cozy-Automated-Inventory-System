@@ -8,6 +8,7 @@ import { ConfirmTargetModal } from "./ConfirmTargetModal";
 import { chatApi, ChatApiError, environmentOf, storeOf, targetLabel, CHAT_TARGETS, type ChatTarget, type ContentResponse, type EditableContent, type VersionRow } from "./chatApi";
 import { diffContent, linesToText, parseContent, textToLines } from "./contentDiff";
 import { DiffView } from "./DiffView";
+import { TestChatCard } from "./TestChatCard";
 import { useChatOutlet, useChatTarget } from "./useChatTarget";
 
 type Pending =
@@ -115,6 +116,8 @@ export default function ChatAnswersPage() {
           Edit below and press Save draft. A draft never changes what the bot says; Publish does. The bot's fixed behavior rules (stay neutral about competitors, never invent specs or prices, the phone number, how links are written) are locked and are not edited here.
         </p>
       </div>
+
+      <TestChatCard target={target} draftSavedAt={data.draft?.createdAt ?? null} publishedAt={data.published?.createdAt ?? null} dirty={dirty} />
 
       {draftIsNewer && draftContent && (
         <div className="card">

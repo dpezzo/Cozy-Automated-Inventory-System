@@ -284,4 +284,61 @@ describe("settings, spend cap and the audit trail", () => {
     expect(live.every((r: { detail: string }) => !r.detail.includes("Copied the published answers of ALPINE DEV"))).toBe(true);
     expect(cozyLive.map((r: { action: string }) => r.action)).toEqual(["copy-from"]);
   });
+
+  it("the test box tries the draft (or the published answers) for one target and refuses when there is nothing to try", async () => {
+    const calls: Array<{ target: string; contentJson: string; key: string }> = [];
+    // A stand-in for the two lookups the test box uses, so this test does not depend on what earlier tests saved.
+    const versions: Record<string, { draft?: string; published?: string }> = {
+      "alpine-dev": { draft: JSON.stringify({ ...CONTENT, dataSheet: ["TEST-BOX-DRAFT"] }), published: JSON.stringify(CONTENT) },
+      "cozy-dev": {},
+    };
+    const row = (id: string, content: string, status: string) => ({ id, status, content, note: null, createdBy: "x", createdAt: "2026-12-22T00:00:00.000Z" });
+    const stubAdmin = {
+      latestDraft: async (t: string) => (versions[t]?.draft ? row(`d-${t}`, versions[t]!.draft!, "draft") : null),
+      latestPublished: async (t: string) => (versions[t]?.published ? row(`p-${t}`, versions[t]!.published!, "published") : null),
+    } as unknown as typeof admin;
+    const a = express();
+    a.use(
+      "/api/chat-admin",
+      createChatAdminRouter({
+        store,
+        admin: stubAdmin,
+        resolveUser: async () => currentUser,
+        testChat: async (target, input) => {
+          calls.push({ target, contentJson: input.contentJson, key: input.key });
+          return { status: 200, body: { reply: "Test answer." } };
+        },
+      }),
+    );
+    const body = { messages: [{ role: "user", content: "hi" }] };
+    // nothing saved for cozy-dev: refused, and the model is never reached
+    const none = await request(a).post("/api/chat-admin/cozy-dev/test-chat").send(body);
+    expect(none.status).toBe(409);
+    expect(none.body.error).toBe("NO_VERSION");
+    expect((await request(a).post("/api/chat-admin/cozy-dev/test-chat").send({ ...body, source: "published" })).status).toBe(409);
+    expect(calls).toHaveLength(0);
+
+    // the draft is used by default, for exactly the target in the URL
+    const ok = await request(a).post("/api/chat-admin/alpine-dev/test-chat").send(body);
+    expect(ok.status).toBe(200);
+    expect(ok.body.reply).toBe("Test answer.");
+    expect(ok.body.tested).toMatchObject({ source: "draft", versionId: "d-alpine-dev" });
+    expect(calls[0]).toMatchObject({ target: "alpine-dev", key: "darren@example.com" });
+    expect(calls[0]?.contentJson).toContain("TEST-BOX-DRAFT");
+    // or the published answers when asked
+    const pub = await request(a).post("/api/chat-admin/alpine-dev/test-chat").send({ ...body, source: "published" });
+    expect(pub.body.tested.source).toBe("published");
+    expect(calls[1]?.contentJson).not.toContain("TEST-BOX-DRAFT");
+    // a target never borrows another target's draft
+    expect((await request(a).post("/api/chat-admin/alpine-live/test-chat").send(body)).status).toBe(409);
+    // only Cale and Darren
+    asUser({ email: "x@example.com", role: "user", isFinalApprover: false });
+    expect((await request(a).post("/api/chat-admin/alpine-dev/test-chat").send(body)).status).toBe(403);
+    asUser({ email: "darren@example.com", role: "admin", isFinalApprover: false });
+  });
+
+  it("the test box is off when chat could not start", async () => {
+    const res = await request(app()).post("/api/chat-admin/alpine-dev/test-chat").send({ messages: [{ role: "user", content: "hi" }] });
+    expect([409, 503]).toContain(res.status);
+  });
 });
