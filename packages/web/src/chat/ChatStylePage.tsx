@@ -166,7 +166,7 @@ export default function ChatStylePage() {
               </label>
               <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <input type="checkbox" checked={style.launcherGlow} onChange={(e) => set("launcherGlow", e.target.checked)} />
-                <span>Glowing launcher with an accent-colored icon</span>
+                <span>Wide glowing launcher with an accent-colored icon</span>
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <span>Button side of the screen</span>
