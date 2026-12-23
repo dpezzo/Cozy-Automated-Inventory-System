@@ -47,7 +47,19 @@ export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Pr
     }
     const apiKey = process.env.ANTHROPIC_API_KEY;
     const model = apiKey ? createAnthropicModel({ apiKey, model: process.env.CHAT_MODEL ?? "claude-haiku-5-5" }) : null;
-    const service = createChatService({ store, model });
+    // The admin test box may try these models side by side; any other name is refused.
+    const TESTABLE_MODELS = new Set(["claude-haiku-5-5", "claude-sonnet-5-5"]);
+    const testModels = new Map<string, ReturnType<typeof createAnthropicModel>>();
+    const modelFor = (name: string) => {
+      if (!apiKey || !TESTABLE_MODELS.has(name)) return null;
+      let m = testModels.get(name);
+      if (!m) {
+        m = createAnthropicModel({ apiKey, model: name });
+        testModels.set(name, m);
+      }
+      return m;
+    };
+    const service = createChatService({ store, model, modelFor });
     const salt = process.env.CHAT_VISITOR_SALT ?? process.env.SESSION_SECRET ?? "chat";
     app.use(
       "/api/chat",

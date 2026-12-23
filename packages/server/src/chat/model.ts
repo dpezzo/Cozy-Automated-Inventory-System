@@ -19,6 +19,15 @@ export interface ChatModel {
 export class ModelBusyError extends Error {}
 export class ModelUnavailableError extends Error {}
 
+/**
+ * How to turn thinking off. Haiku 5.5 accepts "disabled"; Sonnet 5.5 rejects it with a 400 and wants "between_tools"
+ * instead (allowed at the default effort). The SDK's types may not list the newer value yet, hence the cast.
+ */
+export function thinkingOff(model: string): Anthropic.ThinkingConfigParam {
+  if (model.startsWith("claude-sonnet-5-5")) return { type: "between_tools" } as unknown as Anthropic.ThinkingConfigParam;
+  return { type: "disabled" };
+}
+
 export interface AnthropicModelOptions {
   apiKey?: string;
   model: string;
@@ -39,7 +48,7 @@ export function createAnthropicModel(options: AnthropicModelOptions): ChatModel 
         const response = await client.messages.create({
           model: options.model,
           max_tokens: maxTokens,
-          thinking: { type: "disabled" },
+          thinking: thinkingOff(options.model),
           system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
           messages,
         });

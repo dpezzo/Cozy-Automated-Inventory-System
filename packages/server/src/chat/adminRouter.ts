@@ -27,7 +27,7 @@ export interface ChatAdminDeps {
   resolveUser: (req: Request) => Promise<AdminUser | null>;
   now?: () => number;
   /** Tries one question against a version's content without saving a transcript. Absent when chat could not start. */
-  testChat?: (target: ChatTarget, input: { contentJson: string; messages: unknown; key: string }) => Promise<{ status: number; body: Record<string, unknown> }>;
+  testChat?: (target: ChatTarget, input: { contentJson: string; messages: unknown; key: string; modelName?: string }) => Promise<{ status: number; body: Record<string, unknown> }>;
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -278,7 +278,8 @@ export function createChatAdminRouter(deps: ChatAdminDeps) {
       if (!version) {
         throw new Refusal(409, "NO_VERSION", source === "draft" ? "There is no saved draft to try. Save a draft first, or test the published answers." : "Nothing has been published for this target yet.");
       }
-      const result = await deps.testChat(target, { contentJson: version.content, messages: req.body?.messages, key: actorOf(req) });
+      const modelName = typeof req.body?.model === "string" && req.body.model ? req.body.model : undefined;
+      const result = await deps.testChat(target, { contentJson: version.content, messages: req.body?.messages, key: actorOf(req), modelName });
       if (result.status !== 200) {
         // The screens show `message`, so a refusal such as "no AI key yet" reads as a sentence rather than a status text.
         res.status(result.status).json({ error: "TEST_FAILED", message: String(result.body.error ?? "The test could not be run.") });

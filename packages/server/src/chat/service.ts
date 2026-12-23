@@ -15,6 +15,8 @@ export interface ChatServiceOptions {
   store: ChatStore;
   /** Null when no AI key is configured: every chat then gets the "not available" answer instead of crashing. */
   model: ChatModel | null;
+  /** Builds a model by name for the admin test box (compare models). Absent or null means that model is not allowed. */
+  modelFor?: (name: string) => ChatModel | null;
   dailyCapPerTarget?: number;
   perVisitorPerMinute?: number;
   now?: () => number;
@@ -119,12 +121,14 @@ export function createChatService(options: ChatServiceOptions) {
    * rules. Works even when the target is switched off, because its purpose is trying answers before they go live.
    * It still obeys the monthly spend cap. Nothing is saved to the transcripts.
    */
-  async function testChat(target: ChatTarget, input: { contentJson: string; messages: unknown; key: string }): Promise<TestChatResult> {
+  async function testChat(target: ChatTarget, input: { contentJson: string; messages: unknown; key: string; modelName?: string }): Promise<TestChatResult> {
     const checked = validateMessages(input.messages);
     if (!checked.ok) return { status: 400, body: { error: checked.error } };
     const base = rulesFor(target, new Date(now()).getUTCFullYear());
     if (!base) return { status: 409, body: { error: "This store has no locked behavior rules yet, so it cannot be tested." } };
     if (!options.model) return { status: 503, body: { error: "No AI key is set on this server, so the test box cannot answer yet." } };
+    const chosen = input.modelName ? (options.modelFor?.(input.modelName) ?? null) : options.model;
+    if (!chosen) return { status: 400, body: { error: "That model is not available for testing." } };
     if (!testLimiter.allow(input.key)) return { status: 429, body: { error: MESSAGES.tooFast } };
     const cap = await (options.monthlyCapUsd ?? getMonthlyCapUsd)();
     if ((await options.store.spendSince(monthStartIso(now()))) >= cap) return { status: 503, body: { error: "The monthly AI spend cap has been reached." } };
@@ -142,7 +146,7 @@ export function createChatService(options: ChatServiceOptions) {
     }
     testInFlight += 1;
     try {
-      const result = await options.model.complete({ system, messages: checked.messages, maxTokens: 1024 });
+      const result = await chosen.complete({ system, messages: checked.messages, maxTokens: 1024 });
       if (result.refused) return { status: 502, body: { error: MESSAGES.unavailable } };
       const { reply, suggestContact } = extractContactToken(result.text);
       if (!reply) return { status: 502, body: { error: MESSAGES.empty } };

@@ -125,3 +125,32 @@ describe("chat service test box", () => {
   });
 });
 
+
+describe("chat service test box: choosing a model", () => {
+  const draft = JSON.stringify({ dataSheet: ["Made in the USA."], competitor: [], products: [], faqs: [] });
+  const msgs = [{ role: "user", content: "price of the PRO 6?" }];
+  const named = (name: string, text: string): ChatModel => ({
+    name,
+    complete: async () => ({ text, model: name, usage, refused: false }),
+  });
+
+  it("uses the model it is asked for, and refuses a model that is not allowed", async () => {
+    const { store } = fakeStore();
+    const allowed = new Map([["claude-sonnet-5-5", named("claude-sonnet-5-5", "From Sonnet.")]]);
+    const service = createChatService({ store, model: named("claude-haiku-5-5", "From Haiku."), modelFor: (n) => allowed.get(n) ?? null, monthlyCapUsd: async () => 25 });
+    const base = await service.testChat("alpine-dev", { contentJson: draft, messages: msgs, key: "a" });
+    expect(base.body.reply).toBe("From Haiku.");
+    const sonnet = await service.testChat("alpine-dev", { contentJson: draft, messages: msgs, key: "a", modelName: "claude-sonnet-5-5" });
+    expect(sonnet.status).toBe(200);
+    expect(sonnet.body.reply).toBe("From Sonnet.");
+    expect(sonnet.body.model).toBe("claude-sonnet-5-5");
+    const other = await service.testChat("alpine-dev", { contentJson: draft, messages: msgs, key: "a", modelName: "gpt-something" });
+    expect(other.status).toBe(400);
+  });
+
+  it("refuses a chosen model when the server has no way to build one", async () => {
+    const { store } = fakeStore();
+    const service = createChatService({ store, model: named("claude-haiku-5-5", "From Haiku."), monthlyCapUsd: async () => 25 });
+    expect((await service.testChat("alpine-dev", { contentJson: draft, messages: msgs, key: "a", modelName: "claude-sonnet-5-5" })).status).toBe(400);
+  });
+});
