@@ -9,6 +9,9 @@ interface Turn {
 }
 
 const MAX_SENT = 15;
+// The server refuses any message over 1,000 characters, and the bot's own earlier replies often are longer, so trim them
+// the same way the website widget does before sending the conversation back.
+const MAX_CHARS = 1000;
 
 /**
  * The test box on the Answers screen: ask the bot a question using the saved draft (or the published answers)
@@ -59,7 +62,7 @@ export function TestChatCard({ target, draftSavedAt, publishedAt, dirty }: { tar
       // Send the most recent turns, starting on a question, so the bot has the thread without an oversized request.
       let sent = next.slice(-MAX_SENT);
       while (sent.length > 1 && sent[0]!.role !== "user") sent = sent.slice(1);
-      const reply: TestChatReply = await chatApi.testChat(target, source, sent.map(({ role, content }) => ({ role, content })));
+      const reply: TestChatReply = await chatApi.testChat(target, source, sent.map(({ role, content }) => ({ role, content: content.slice(0, MAX_CHARS) })));
       setSpent((n) => n + (reply.costUsd ?? 0));
       setTurns([...next, { role: "assistant", content: reply.reply, meta: { source: reply.tested.source, savedAt: reply.tested.savedAt, costUsd: reply.costUsd, contact: reply.suggestContact, shortcut: !!reply.shortcut } }]);
     } catch (err) {
