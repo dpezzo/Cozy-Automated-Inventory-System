@@ -230,6 +230,56 @@
     var error = null;
     var controller = null;
     var timer = null;
+    var instantScroll = false;
+
+    // Keep the conversation while the shopper moves between pages of this site (this tab only: sessionStorage is gone when the tab closes).
+    var STORE_KEY = "sbot:v1";
+    var KEEP_MS = 6 * 60 * 60 * 1000;
+    var KEEP_MESSAGES = 40;
+    var restoring = false;
+    function store() { try { return window.sessionStorage; } catch (e) { return null; } }
+    function save() {
+      if (restoring) return;
+      var st = store();
+      if (!st) return;
+      try {
+        var real = messages.filter(function (m) { return !m.greeting; }).slice(-KEEP_MESSAGES);
+        if (!real.length && !open) { st.removeItem(STORE_KEY); return; }
+        st.setItem(STORE_KEY, JSON.stringify({ v: 1, ts: Date.now(), open: open, replyCount: replyCount, conversationId: conversationId, draft: input ? input.value.slice(0, INPUT_MAX) : "", messages: real }));
+      } catch (e) { /* storage full or blocked: the chat still works, it just will not survive a page change */ }
+    }
+    function restore() {
+      var st = store();
+      if (!st) return false;
+      var data;
+      try { data = JSON.parse(st.getItem(STORE_KEY) || "null"); } catch (e) { data = null; }
+      if (!data || data.v !== 1 || typeof data.ts !== "number" || Date.now() - data.ts > KEEP_MS || !Array.isArray(data.messages)) return false;
+      var kept = [];
+      data.messages.forEach(function (m) {
+        if (!m || (m.role !== "user" && m.role !== "assistant") || typeof m.content !== "string" || m.content.length > 6000) return;
+        var o = { role: m.role, content: m.content };
+        if (m.role === "assistant") {
+          o.suggestContact = !!m.suggestContact;
+          o.contactSubject = typeof m.contactSubject === "string" ? m.contactSubject.slice(0, 40) : "";
+          o.pricingMatrix = m.pricingMatrix && Array.isArray(m.pricingMatrix.rows) ? m.pricingMatrix : null;
+          o.replyNumber = typeof m.replyNumber === "number" ? m.replyNumber : 0;
+          o.rating = m.rating === "up" || m.rating === "down" ? m.rating : null;
+        }
+        kept.push(o);
+      });
+      var draft = typeof data.draft === "string" ? data.draft.slice(0, INPUT_MAX) : "";
+      // A question that was still waiting for an answer when the page changed never got one: put it back in the box to send again.
+      if (kept.length && kept[kept.length - 1].role === "user") draft = kept.pop().content.slice(0, INPUT_MAX);
+      if (!kept.length && !draft && !data.open) return false;
+      restoring = true;
+      messages = messages.concat(kept);
+      replyCount = typeof data.replyCount === "number" ? data.replyCount : 0;
+      conversationId = typeof data.conversationId === "string" ? data.conversationId : null;
+      input.value = draft;
+      instantScroll = true;
+      restoring = false;
+      return !!data.open;
+    }
 
     var panel = el("div", "sbot__panel", { role: "dialog", "aria-modal": "true", "aria-label": name, id: "sbot-panel" });
     panel.hidden = true;
@@ -287,14 +337,17 @@
     function syncSend() {
       sendBtn.disabled = busy || !input.value.trim();
     }
-    function setOpen(v, restoreFocus) {
+    function setOpen(v, restoreFocus, quiet) {
       open = v;
       panel.hidden = !open;
+      // A window re-opened by itself on a new page must not trap the screen reader or take focus; one the shopper opened is a normal dialog.
+      panel.setAttribute("aria-modal", quiet ? "false" : "true");
       syncLauncher();
       if (open) {
         render();
-        input.focus();
+        if (!quiet) input.focus();
       } else if (restoreFocus) launcher.focus();
+      save();
     }
 
     function contactNode(subject) {
@@ -390,7 +443,9 @@
       }
       log.replaceChildren(frag);
       syncSend();
-      if (open) log.scrollTo({ top: log.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      if (open) log.scrollTo({ top: log.scrollHeight, behavior: instantScroll || matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+      instantScroll = false;
+      save();
     }
 
     function body() {
@@ -470,7 +525,7 @@
       else if (!e.shiftKey && document.activeElement === lastEl) { e.preventDefault(); first.focus(); }
     });
     form.addEventListener("submit", function (e) { e.preventDefault(); send(); });
-    input.addEventListener("input", syncSend);
+    input.addEventListener("input", function () { syncSend(); save(); });
     launcher.addEventListener("click", function () { setOpen(!open, true); });
     closeBtn.addEventListener("click", function () { setOpen(false, true); });
     document.addEventListener("keydown", function (e) { if (open && e.key === "Escape") setOpen(false, true); });
@@ -480,7 +535,9 @@
       if (t) { e.preventDefault(); setOpen(true); }
     });
     window.addEventListener("pagehide", function () { if (controller) controller.abort(); });
+    var wasOpen = restore();
     syncLauncher();
-    render();
+    if (wasOpen) setOpen(true, false, true);
+    else render();
   }
 })();
