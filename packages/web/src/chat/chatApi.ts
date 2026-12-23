@@ -46,6 +46,13 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** One answer from the Answers screen's test box. Nothing here is saved as a transcript. */
+export interface ImportReplitResult {
+  id: string;
+  counts: { products: number; faqs: number; dataSheet: number; competitor: number };
+  changes: string[];
+  phoneNumbersToConfirm: string[];
+}
+
 export interface TestChatReply {
   reply: string;
   suggestContact: boolean;
@@ -243,6 +250,8 @@ export const chatApi = {
     call<TestChatReply>(`${t(target)}/test-chat`, send("POST", { source, messages })),
   copyFrom: (target: ChatTarget, fromTarget: ChatTarget) =>
     call<{ id: string }>(`${t(target)}/content/copy-from`, send("POST", { fromTarget })),
+  importReplit: (target: ChatTarget, knowledge: unknown) =>
+    call<ImportReplitResult>(`${t(target)}/content/import-replit`, send("POST", { knowledge })),
   saveSettings: (target: ChatTarget, body: { enabled?: boolean; retentionDays?: number; confirmTarget: string }) =>
     call<{ enabled: boolean; retentionDays: number; changes: string[] }>(`${t(target)}/settings`, send("PUT", body)),
   saveMonthlyCap: (usd: number, confirm: string) => call<{ monthlyCapUsd: number }>("/monthly-cap", send("PUT", { usd, confirm })),

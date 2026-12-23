@@ -8,7 +8,7 @@ import {
   setMonthlyCapUsd,
   setRetentionDays,
 } from "./chatSettings";
-import { editableContentSchema } from "./content";
+import { convertReplitKnowledge, editableContentSchema } from "./content";
 import { monthStartIso } from "./service";
 import { contrastProblems, DEFAULT_STYLES, getStyle, isStyleCustomized, resetStyle, setStyle, StyleError } from "./style";
 import type { ChatStore } from "./store";
@@ -285,6 +285,37 @@ export function createChatAdminRouter(deps: ChatAdminDeps) {
         return;
       }
       res.json({ ...result.body, tested: { source, versionId: version.id, savedAt: version.createdAt } });
+    }),
+  );
+
+  /**
+   * Turns an old Replit bot knowledge file into a DRAFT for this target. It never publishes, so it cannot change what
+   * the bot says until someone reviews the draft and publishes it. The previous draft stays in the version history.
+   */
+  router.post(
+    "/:target/content/import-replit",
+    wrap(async (req, res) => {
+      const target = targetOf(req);
+      const knowledge = req.body?.knowledge;
+      if (!knowledge || typeof knowledge !== "object" || Array.isArray(knowledge)) {
+        throw new Refusal(400, "INVALID_FILE", "That file is not a bot knowledge file. Choose the alpine-knowledge.json file from the Replit export.");
+      }
+      let converted: ReturnType<typeof convertReplitKnowledge>;
+      try {
+        converted = convertReplitKnowledge(knowledge);
+      } catch (e) {
+        const why = e instanceof Error ? e.message.replace(/\s+/g, " ").slice(0, 200) : "unreadable";
+        throw new Refusal(400, "INVALID_FILE", `That file could not be read as bot answers (${why}).`);
+      }
+      const { content, changes, phoneNumbersToConfirm } = converted;
+      if (content.products.length === 0 && content.faqs.length === 0 && content.dataSheet.length === 0 && content.competitor.length === 0) {
+        throw new Refusal(400, "EMPTY_FILE", "That file has no products, questions or facts in it, so nothing was imported.");
+      }
+      const note = typeof req.body?.note === "string" && req.body.note.trim() ? req.body.note.trim().slice(0, 300) : "Imported from a Replit knowledge file";
+      const id = await store.saveContentVersion({ target, status: "draft", content: JSON.stringify(content), note, createdBy: actorOf(req) });
+      const counts = { products: content.products.length, faqs: content.faqs.length, dataSheet: content.dataSheet.length, competitor: content.competitor.length };
+      await store.audit(target, actorOf(req), "import-draft", `Imported ${counts.products} products, ${counts.faqs} FAQs into draft ${id}`);
+      res.json({ id, counts, changes, phoneNumbersToConfirm });
     }),
   );
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { EditModal } from "../components/EditModal";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -30,6 +30,7 @@ export default function ChatAnswersPage() {
   const [pending, setPending] = useState<Pending>(null);
   const [busy, setBusy] = useState(false);
   const [copyFrom, setCopyFrom] = useState<ChatTarget | "">("");
+  const fileInput = useRef<HTMLInputElement | null>(null);
 
   async function load() {
     try {
@@ -74,6 +75,22 @@ export default function ChatAnswersPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  /** Reads a chosen Replit knowledge file in the browser and sends it to be saved as a draft (never published). */
+  async function importFile(file: File) {
+    await run(async () => {
+      let knowledge: unknown;
+      try {
+        knowledge = JSON.parse(await file.text());
+      } catch {
+        throw new Error("That file is not valid JSON. Choose the alpine-knowledge.json file from the Replit export.");
+      }
+      const r = await chatApi.importReplit(target, knowledge);
+      const phones = r.phoneNumbersToConfirm.length > 0 ? ` Check these phone numbers before going live: ${r.phoneNumbersToConfirm.join(", ")}.` : "";
+      setNotice(`Imported ${r.counts.products} products, ${r.counts.faqs} questions, ${r.counts.dataSheet} facts and ${r.counts.competitor} competitor lines into a draft. ${r.changes.length > 0 ? `${r.changes.length} old phone number${r.changes.length === 1 ? "" : "s"} replaced. ` : ""}Review it, try it in the test box, then publish.${phones}`);
+      await load();
+    });
   }
 
   async function saveDraft() {
@@ -204,6 +221,24 @@ export default function ChatAnswersPage() {
           <button type="button" disabled={!copyFrom || busy || dirty} title={dirty ? "Save or undo your edits first" : "Saves a draft only; nothing is published"} onClick={() => copyFrom && void run(async () => { await chatApi.copyFrom(target, copyFrom); setCopyFrom(""); setNotice(`Copied the published answers of ${targetLabel(copyFrom)} into a draft here. Review it, then publish.`); await load(); })}>
             Copy as a draft
           </button>
+        </span>
+        <span style={{ display: "flex", gap: 6, alignItems: "center", flexBasis: "100%" }}>
+          <input
+            ref={fileInput}
+            type="file"
+            accept=".json,application/json"
+            aria-label="Replit knowledge file"
+            style={{ display: "none" }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) void importFile(f);
+            }}
+          />
+          <button type="button" disabled={busy || dirty} title={dirty ? "Save or undo your edits first" : "Saves a draft only; nothing is published"} onClick={() => fileInput.current?.click()}>
+            Import from a Replit file...
+          </button>
+          <span style={{ color: "var(--muted)" }}>Choose the old bot's alpine-knowledge.json. It becomes a draft for {label}; your current draft stays in the version history.</span>
         </span>
       </div>
 

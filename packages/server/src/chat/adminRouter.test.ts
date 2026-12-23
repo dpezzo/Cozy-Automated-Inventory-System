@@ -245,6 +245,49 @@ describe("answers: draft, publish, restore, copy", () => {
   });
 });
 
+describe("importing a Replit knowledge file", () => {
+  const KNOWLEDGE = {
+    dataSheet: ["Phone: 800-340-1528 (or +1-916-933-6936 international)."],
+    competitorData: ["Be neutral."],
+    faqs: [{ q: "Blowers vs Fans", a: "Blowers move more air." }],
+    products: [{ code: "PRO6", name: "PRO 6", price: 1949, category: "PRO Series", summary: "Six pair.", description: [], features: [], specs: "" }],
+  };
+
+  it("saves a draft only, fixes the old phone number and lists numbers to confirm", async () => {
+    const before = (await request(app()).get("/api/chat-admin/cozy-dev/content")).body;
+    const res = await request(app()).post("/api/chat-admin/cozy-dev/content/import-replit").send({ knowledge: KNOWLEDGE });
+    expect(res.status).toBe(200);
+    expect(res.body.counts).toEqual({ products: 1, faqs: 1, dataSheet: 1, competitor: 1 });
+    expect(res.body.changes.join(" ")).toContain("800-964-3095");
+    expect(res.body.phoneNumbersToConfirm).toEqual(["+1-916-933-6936"]);
+    const after = (await request(app()).get("/api/chat-admin/cozy-dev/content")).body;
+    expect(after.draft.id).toBe(res.body.id);
+    expect(after.draft.content).toContain("800-964-3095");
+    expect(after.draft.content).not.toContain("800-340-1528");
+    expect(after.published).toEqual(before.published);
+    const audit = (await request(app()).get("/api/chat-admin/cozy-dev/audit")).body.rows;
+    expect(audit.some((a: { action: string }) => a.action === "import-draft")).toBe(true);
+  });
+
+  it("does not touch another target", async () => {
+    const other = (await request(app()).get("/api/chat-admin/alpine-live/content")).body;
+    expect(other.draft?.note ?? "").not.toContain("Replit");
+  });
+
+  it("refuses a file that is not a knowledge file, or is empty, and non-admins", async () => {
+    expect((await request(app()).post("/api/chat-admin/cozy-dev/content/import-replit").send({})).status).toBe(400);
+    expect((await request(app()).post("/api/chat-admin/cozy-dev/content/import-replit").send({ knowledge: [1, 2] })).status).toBe(400);
+    expect((await request(app()).post("/api/chat-admin/cozy-dev/content/import-replit").send({ knowledge: { products: [{ nope: true }] } })).status).toBe(400);
+    expect((await request(app()).post("/api/chat-admin/cozy-dev/content/import-replit").send({ knowledge: {} })).status).toBe(400);
+    asUser({ email: "x@example.com", role: "user", isFinalApprover: false });
+    try {
+      expect((await request(app()).post("/api/chat-admin/cozy-dev/content/import-replit").send({ knowledge: KNOWLEDGE })).status).toBe(403);
+    } finally {
+      asUser({ email: "darren@example.com", role: "admin", isFinalApprover: false });
+    }
+  });
+});
+
 describe("settings, spend cap and the audit trail", () => {
   it("changes the switch and retention only with the typed confirm, and records who did it", async () => {
     const refused = await request(app()).put("/api/chat-admin/alpine-live/settings").send({ enabled: true });
