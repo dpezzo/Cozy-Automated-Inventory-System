@@ -9,13 +9,18 @@ import { storeOf, type ChatTarget, type ChatStore } from "./targets";
  */
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Use a color like #1e1e1e");
 
-export const FONT_CHOICES = ["inherit", "system", "serif", "oswald"] as const;
+export const FONT_CHOICES = ["inherit", "system", "serif", "oswald", "opensans"] as const;
 export const FONT_STACKS: Record<(typeof FONT_CHOICES)[number], string> = {
   inherit: "inherit",
   system: "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
   serif: "Georgia, 'Times New Roman', serif",
   oswald: "Oswald, 'Open Sans', Arial, sans-serif",
+  // "Alpine Catalog Open Sans" is the face alpinedryers.com loads; plain Open Sans is the fallback for other pages.
+  opensans: "'Alpine Catalog Open Sans', 'Open Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif",
 };
+
+/** Header images the hub serves itself (see avatars.ts). */
+export const HOSTED_AVATAR = /^\/api\/chat\/avatar\/[a-z0-9-]{1,30}\.svg$/;
 
 export const styleSchema = z.object({
   primaryColor: hex,
@@ -29,28 +34,44 @@ export const styleSchema = z.object({
   botBubble: hex,
   botBubbleText: hex,
   fontFamily: z.enum(FONT_CHOICES),
+  // Titles, buttons and the launcher can use a different face from the answers, and can be set in capitals.
+  headingFontFamily: z.enum(["same", ...FONT_CHOICES]).default("same"),
+  uppercaseHeadings: z.boolean().default(false),
+  buttonShape: z.enum(["pill", "square"]).default("pill"),
+  tagline: z.string().trim().min(1).max(80).default("AI assistant"),
+  launcherGlow: z.boolean().default(false),
   assistantName: z.string().trim().min(1).max(40),
   launcherText: z.string().trim().min(1).max(40),
   greeting: z.string().trim().min(1).max(300),
-  avatarUrl: z.union([z.literal(""), z.string().url().max(300).startsWith("https://", "Use an https:// image address")]),
+  avatarUrl: z.union([
+    z.literal(""),
+    z.string().regex(HOSTED_AVATAR),
+    z.string().url().max(300).startsWith("https://", "Use an https:// image address"),
+  ]),
   position: z.enum(["right", "left"]),
   cornerRadius: z.number().int().min(0).max(24),
 });
 export type ChatStyle = z.infer<typeof styleSchema>;
 
 export const DEFAULT_STYLES: Record<ChatStore, ChatStyle> = {
-  // Alpine Dryers: the charcoal and orange the Replit prototype used (orange darkened so white text reaches 4.5:1).
+  // Alpine Dryers: Dan's Replit design (charcoal header, orange accents, Oswald capitals over Open Sans answers). The
+  // orange is #c94a0a rather than Replit's #f26422 so white text on it and orange links on white both reach 4.5:1.
   alpine: {
     primaryColor: "#1e1e1e", primaryText: "#ffffff",
-    accentColor: "#b8460f", accentText: "#ffffff",
-    panelBackground: "#ffffff", panelText: "#1e1e1e",
-    userBubble: "#1e1e1e", userBubbleText: "#ffffff",
-    botBubble: "#f3f3f3", botBubbleText: "#1e1e1e",
-    fontFamily: "oswald",
+    accentColor: "#c94a0a", accentText: "#ffffff",
+    panelBackground: "#f9fafb", panelText: "#1e1e1e",
+    userBubble: "#c94a0a", userBubbleText: "#ffffff",
+    botBubble: "#ffffff", botBubbleText: "#1e1e1e",
+    fontFamily: "opensans",
+    headingFontFamily: "oswald",
+    uppercaseHeadings: true,
+    buttonShape: "square",
+    tagline: "Product questions, answered instantly",
+    launcherGlow: true,
     assistantName: "Alpine Dryers Assistant",
     launcherText: "Chat With Questions",
     greeting: "Hi! I'm the Alpine Dryers assistant. Ask me anything about our boot, glove & gear dryers: sizes, prices, which model fits your needs.",
-    avatarUrl: "", position: "right", cornerRadius: 12,
+    avatarUrl: "/api/chat/avatar/alpine.svg", position: "right", cornerRadius: 16,
   },
   cozy: {
     primaryColor: "#9d1c20", primaryText: "#ffffff",
@@ -59,6 +80,11 @@ export const DEFAULT_STYLES: Record<ChatStore, ChatStyle> = {
     userBubble: "#9d1c20", userBubbleText: "#ffffff",
     botBubble: "#f5f1ec", botBubbleText: "#262220",
     fontFamily: "inherit",
+    headingFontFamily: "same",
+    uppercaseHeadings: false,
+    buttonShape: "pill",
+    tagline: "AI assistant",
+    launcherGlow: false,
     assistantName: "CozyWinters Assistant",
     launcherText: "Questions? Chat with us",
     greeting: "Hi! Ask me anything about our products.",
@@ -86,6 +112,7 @@ const PAIRS: [keyof ChatStyle, keyof ChatStyle, string][] = [
   ["panelBackground", "panelText", "the chat window text"],
   ["userBubble", "userBubbleText", "the visitor's message bubbles"],
   ["botBubble", "botBubbleText", "the assistant's message bubbles"],
+  ["botBubble", "accentColor", "the links inside the assistant's answers"],
 ];
 
 /** Pairs that fall below 4.5:1, so a person is told which color to fix. Empty means every pair passes. */

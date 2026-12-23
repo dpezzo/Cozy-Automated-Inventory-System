@@ -85,19 +85,23 @@
     ".sbot__brand{display:flex;align-items:center;gap:.75rem;min-width:0}",
     ".sbot__badge{width:36px;height:36px;border-radius:50%;background:var(--sb-accent);color:var(--sb-accent-text);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}",
     ".sbot__badge img{width:100%;height:100%;object-fit:cover}",
-    ".sbot__title{font-weight:700;letter-spacing:.02em;font-size:14px;margin:0}",
-    ".sbot__sub{font-size:12px;opacity:.85;margin:0}",
+    ".sbot__badge--mark img{width:68%;height:68%;object-fit:contain}",
+    ".sbot__title{font-family:var(--sb-heading-font);text-transform:var(--sb-caps);font-weight:700;letter-spacing:.03em;font-size:14px;margin:0}",
+    ".sbot__sub{font-size:11px;opacity:.8;margin:0;text-transform:none}",
     ".sbot__close{width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:0;background:transparent;color:inherit;cursor:pointer}",
     ".sbot__close:hover{background:rgba(255,255,255,.14)}",
     ".sbot__log{flex:1;overflow-y:auto;padding:1rem .75rem;display:flex;flex-direction:column;gap:.75rem}",
     ".sbot__row{display:flex;flex-direction:column;align-items:flex-start}",
     ".sbot__row--user{align-items:flex-end}",
-    ".sbot__bubble{border-radius:var(--sb-radius);padding:.625rem .875rem;max-width:88%;overflow-wrap:anywhere;white-space:pre-wrap}",
+    ".sbot__bubble{border-radius:var(--sb-radius);padding:.625rem .875rem;max-width:88%;overflow-wrap:anywhere;white-space:pre-wrap;line-height:1.55}",
     ".sbot__bubble--user{background:var(--sb-user);color:var(--sb-user-text);border-bottom-right-radius:3px}",
     ".sbot__bubble--bot{background:var(--sb-bot);color:var(--sb-bot-text);border:1px solid rgba(0,0,0,.14);border-bottom-left-radius:3px}",
     ".sbot__bubble--wide{max-width:100%;width:100%}",
     ".sbot a{color:inherit;text-decoration:underline;text-underline-offset:2px}",
+    ".sbot__bubble--bot a{color:var(--sb-accent);font-weight:600}",
     ".sbot__contact{display:inline-block;margin-top:.5rem;padding:.4rem .8rem;border-radius:999px;background:var(--sb-accent);color:var(--sb-accent-text)!important;text-decoration:none!important;font-weight:600}",
+    ".sbot--square .sbot__contact{display:block;width:100%;text-align:center;margin-top:.625rem;padding:.6rem .8rem;border-radius:8px;background:var(--sb-primary);color:var(--sb-primary-text)!important;font-family:var(--sb-heading-font);text-transform:var(--sb-caps);letter-spacing:.06em;font-size:12px;font-weight:700}",
+    ".sbot--square .sbot__contact:hover{filter:brightness(1.25)}",
     ".sbot__rate{display:flex;gap:.25rem;margin:.25rem 0 0 .25rem}",
     ".sbot__rate button{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid transparent;background:transparent;color:inherit;opacity:.65;cursor:pointer}",
     ".sbot__rate button:hover{opacity:1;border-color:rgba(0,0,0,.25)}",
@@ -113,18 +117,24 @@
     "@keyframes sbot-bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}}",
     ".sbot__error{border:1px solid #b91c1c;background:#fef2f2;color:#7f1d1d;border-radius:8px;padding:.5rem .7rem;font-size:13px}",
     ".sbot__error a{color:#7f1d1d}",
-    ".sbot__notice{font-size:11px;padding:.4rem .75rem 0;opacity:.85;margin:0}",
+    ".sbot__notice{font-size:11px;padding:.35rem .75rem 0;opacity:.8;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     ".sbot__form{display:flex;gap:.5rem;padding:.6rem .75rem .75rem;flex-shrink:0}",
     ".sbot__input{flex:1;min-width:0;border:1px solid rgba(0,0,0,.35);border-radius:999px;padding:.5rem .9rem;background:#fff;color:#1a1a1a}",
     ".sbot__send{width:40px;height:40px;border-radius:50%;border:0;background:var(--sb-accent);color:var(--sb-accent-text);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}",
     ".sbot__send:disabled{opacity:.45;cursor:not-allowed}",
-    ".sbot__launcher{position:fixed;bottom:1rem;z-index:99999;display:flex;align-items:center;gap:.6rem;border:2px solid var(--sb-accent);background:var(--sb-primary);color:var(--sb-primary-text);border-radius:999px;padding:.65rem 1.1rem;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.28)}",
+    ".sbot__launcher{position:fixed;bottom:1rem;z-index:99999;display:flex;align-items:center;gap:.6rem;border:2px solid var(--sb-accent);background:var(--sb-primary);color:var(--sb-primary-text);border-radius:999px;padding:.65rem 1.1rem;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.28);font-family:var(--sb-heading-font);text-transform:var(--sb-caps);letter-spacing:.04em}",
+    ".sbot--glow .sbot__launcher{box-shadow:0 0 18px var(--sb-glow)}",
+    ".sbot--glow .sbot__launcher svg{color:var(--sb-accent)}",
     ".sbot button:focus-visible,.sbot input:focus-visible,.sbot a:focus-visible{outline:3px solid #2563eb;outline-offset:2px}",
     "@media (max-width:480px){.sbot__launcher-label{display:none}.sbot__launcher{padding:.75rem}}",
     "@media (prefers-reduced-motion:reduce){.sbot__typing span{animation:none}}",
     "@media print{.sbot{display:none!important}}"
   ].join("\n");
 
+  function glowColor(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + ",.45)";
+  }
   function safeColor(value, fallback) {
     return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
   }
@@ -207,7 +217,7 @@
     styleTag.textContent = CSS;
     document.head.appendChild(styleTag);
 
-    var root = el("div", "sbot sbot--" + (style.position === "left" ? "left" : "right"));
+    var root = el("div", "sbot sbot--" + (style.position === "left" ? "left" : "right") + (style.buttonShape === "square" ? " sbot--square" : "") + (style.launcherGlow === true ? " sbot--glow" : ""));
     var set = function (k, v) { root.style.setProperty(k, v); };
     set("--sb-primary", safeColor(style.primaryColor, "#1e1e1e"));
     set("--sb-primary-text", safeColor(style.primaryText, "#ffffff"));
@@ -221,6 +231,9 @@
     set("--sb-bot-text", safeColor(style.botBubbleText, "#1e1e1e"));
     set("--sb-radius", Math.max(0, Math.min(24, Number(style.cornerRadius) || 16)) + "px");
     set("--sb-font", typeof cfg.fontStack === "string" && cfg.fontStack ? cfg.fontStack : "inherit");
+    set("--sb-heading-font", typeof cfg.headingFontStack === "string" && cfg.headingFontStack ? cfg.headingFontStack : "var(--sb-font)");
+    set("--sb-caps", style.uppercaseHeadings === true ? "uppercase" : "none");
+    set("--sb-glow", glowColor(safeColor(style.accentColor, "#b8460f")));
 
     var messages = [{ role: "assistant", content: greetingText, greeting: true }];
     var replyCount = 0;
@@ -288,13 +301,14 @@
     var brand = el("div", "sbot__brand");
     var badge = el("div", "sbot__badge");
     var avatar = sameOriginHrefOrHttps(style.avatarUrl);
+    if (avatar && /\/api\/chat\/avatar\/[a-z0-9-]+\.svg$/.test(avatar)) badge.className += " sbot__badge--mark";
     if (avatar) {
       var img = el("img", "", { src: avatar, alt: "", width: "36", height: "36" });
       img.addEventListener("error", function () { img.remove(); badge.appendChild(icon("message", 20)); });
       badge.appendChild(img);
     } else badge.appendChild(icon("message", 20));
     var titles = el("div");
-    titles.append(text(el("p", "sbot__title"), name), text(el("p", "sbot__sub"), "AI assistant"));
+    titles.append(text(el("p", "sbot__title"), name), text(el("p", "sbot__sub"), String(style.tagline || "AI assistant").slice(0, 80)));
     brand.append(badge, titles);
     var closeBtn = el("button", "sbot__close", { type: "button", "aria-label": "Close chat" });
     closeBtn.appendChild(icon("x", 18));
@@ -302,7 +316,7 @@
 
     var log = el("div", "sbot__log", { role: "log", "aria-live": "polite", "aria-relevant": "additions", tabindex: "0", "aria-label": "Conversation" });
     var status = el("div", "sbot__sr", { role: "status" });
-    var noticeText = "AI assistant: answers can be wrong. " + (days > 0 ? "Chats are saved for " + days + " days to improve our answers." : "Chats are saved to improve our answers.") + " For a person, use the contact link.";
+    var noticeText = "AI answers can be wrong. " + (days > 0 ? "Chats are saved " + days + " days." : "Chats are saved.");
     var notice = text(el("p", "sbot__notice"), noticeText);
 
     var form = el("form", "sbot__form", { novalidate: "" });
@@ -322,6 +336,8 @@
 
     function sameOriginHrefOrHttps(url) {
       if (typeof url !== "string" || !url) return null;
+      // The hub's own header images are served from the chat address, not from the page the widget sits on.
+      if (/^\/api\/chat\/avatar\/[a-z0-9-]{1,30}\.svg$/.test(url)) return base + url;
       try {
         var u = new URL(url, location.origin);
         return u.protocol === "https:" ? u.href : null;

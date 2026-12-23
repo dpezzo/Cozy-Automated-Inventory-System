@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { Router, type Request, type Response } from "express";
+import { AVATARS } from "./avatars";
 import { MESSAGES } from "./engine";
 import { hashVisitor, WindowLimiter } from "./limits";
 import type { ChatService } from "./service";
@@ -43,6 +44,23 @@ export function createChatRouter(
 ): Router {
   const router = Router();
   const feedbackLimiter = new WindowLimiter(30, 60_000);
+
+  // Small header images (the site's own mark, in white). Public and cacheable; only names in AVATARS exist.
+  router.get("/avatar/:name.svg", (req: Request, res: Response) => {
+    const svg = Object.prototype.hasOwnProperty.call(AVATARS, req.params.name ?? "") ? AVATARS[req.params.name as string] : undefined;
+    if (!svg) {
+      res.status(404).type("text/plain").send("Not found");
+      return;
+    }
+    res.set({
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "public, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; style-src 'none'",
+      "Cross-Origin-Resource-Policy": "cross-origin",
+    });
+    res.send(svg);
+  });
 
   // The widget script itself. Public, no cookies, safe to cache briefly; it only works on the listed websites.
   router.get("/widget.js", (_req: Request, res: Response) => {

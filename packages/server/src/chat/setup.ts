@@ -73,6 +73,7 @@ export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Pr
             enabled: await isChatEnabled(target),
             style,
             fontStack: FONT_STACKS[style.fontFamily],
+            headingFontStack: style.headingFontFamily === "same" ? FONT_STACKS[style.fontFamily] : FONT_STACKS[style.headingFontFamily],
             links: getLinks(target),
             retentionDays: await getRetentionDays(target),
           };

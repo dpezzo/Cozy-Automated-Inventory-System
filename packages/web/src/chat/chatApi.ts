@@ -178,19 +178,21 @@ export interface AuditRow {
   createdAt: string;
 }
 
-export const FONT_CHOICES = ["inherit", "system", "serif", "oswald"] as const;
+export const FONT_CHOICES = ["inherit", "system", "serif", "oswald", "opensans"] as const;
 export type FontChoice = (typeof FONT_CHOICES)[number];
 export const FONT_LABELS: Record<FontChoice, string> = {
   inherit: "Same font as the website",
   system: "Plain system font",
   serif: "Serif (Georgia)",
-  oswald: "Oswald headings, Open Sans text",
+  oswald: "Oswald (condensed headings)",
+  opensans: "Open Sans (the Alpine Dryers site text)",
 };
 export const FONT_STACKS: Record<FontChoice, string> = {
   inherit: "inherit",
   system: "system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif",
   serif: "Georgia, 'Times New Roman', serif",
   oswald: "Oswald, 'Open Sans', Arial, sans-serif",
+  opensans: "'Alpine Catalog Open Sans', 'Open Sans', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif",
 };
 export interface ChatStyle {
   primaryColor: string;
@@ -204,6 +206,11 @@ export interface ChatStyle {
   botBubble: string;
   botBubbleText: string;
   fontFamily: FontChoice;
+  headingFontFamily: "same" | FontChoice;
+  uppercaseHeadings: boolean;
+  buttonShape: "pill" | "square";
+  tagline: string;
+  launcherGlow: boolean;
   assistantName: string;
   launcherText: string;
   greeting: string;

@@ -22,7 +22,7 @@ import { SqliteChatStore } from "./store";
 import { SqliteChatAdminStore } from "./adminStore";
 import { createChatAdminRouter } from "./adminRouter";
 import { createChatRouter } from "./router";
-import { contrastProblems, contrastRatio, DEFAULT_STYLES, FONT_STACKS, getStyle } from "./style";
+import { contrastProblems, contrastRatio, DEFAULT_STYLES, FONT_STACKS, getStyle, styleSchema } from "./style";
 import type { ChatService } from "./service";
 
 let tmp: string;
@@ -72,9 +72,9 @@ describe("contrast", () => {
   it("names the pair that is too faint", () => {
     const faint = { ...DEFAULT_STYLES.alpine, accentColor: "#f26422" };
     const problems = contrastProblems(faint);
-    expect(problems).toHaveLength(1);
-    expect(problems[0]?.what).toContain("Send button");
-    expect(problems[0]?.ratio).toBeLessThan(4.5);
+    expect(problems.map((p) => p.what).join("|")).toContain("Send button");
+    expect(problems.map((p) => p.what).join("|")).toContain("links inside the assistant's answers");
+    expect(problems.every((p) => p.ratio < 4.5)).toBe(true);
   });
 });
 
@@ -122,6 +122,8 @@ describe("the look is saved per target", () => {
     expect(faint.body.message).toContain("contrast");
     expect((await bad({ avatarUrl: "http://example.com/a.png" })).status).toBe(400);
     expect((await bad({ avatarUrl: "javascript:alert(1)" })).status).toBe(400);
+    expect((await bad({ avatarUrl: "/etc/passwd" })).status).toBe(400);
+    expect((await bad({ avatarUrl: "/api/chat/avatar/../x.svg" })).status).toBe(400);
     expect((await bad({ fontFamily: "Comic Sans" })).status).toBe(400);
     expect((await bad({ assistantName: "  " })).status).toBe(400);
     expect((await bad({ cornerRadius: 99 })).status).toBe(400);
@@ -149,6 +151,37 @@ describe("the look is saved per target", () => {
     expect((await getStyle("cozy-dev")).primaryColor).toBe("#9d1c20");
     settings.set("chat_style:cozy-dev", JSON.stringify({ ...DEFAULT_STYLES.cozy, primaryColor: "oops" }));
     expect((await getStyle("cozy-dev")).primaryColor).toBe("#9d1c20");
+  });
+});
+
+describe("the Alpine look and the header image", () => {
+  it("accepts the hosted Alpine mark and fills the new fields on a look saved before they existed", () => {
+    const { headingFontFamily: _h, uppercaseHeadings: _u, buttonShape: _b, tagline: _t, launcherGlow: _g, ...older } = DEFAULT_STYLES.cozy;
+    const parsed = styleSchema.parse({ ...older, avatarUrl: "/api/chat/avatar/alpine.svg" });
+    expect(parsed.headingFontFamily).toBe("same");
+    expect(parsed.buttonShape).toBe("pill");
+    expect(parsed.tagline).toBe("AI assistant");
+    expect(parsed.uppercaseHeadings).toBe(false);
+    expect(parsed.launcherGlow).toBe(false);
+    expect(DEFAULT_STYLES.alpine.avatarUrl).toBe("/api/chat/avatar/alpine.svg");
+  });
+  it("serves the white mark publicly with no cookie, and nothing for an unknown name", async () => {
+    const ok = await request(publicApp())
+      .get("/api/chat/avatar/alpine.svg")
+      .buffer(true)
+      .parse((res, cb) => {
+        let data = "";
+        res.setEncoding("utf8");
+        res.on("data", (c: string) => (data += c));
+        res.on("end", () => cb(null, data));
+      });
+    expect(ok.status).toBe(200);
+    expect(ok.headers["content-type"]).toContain("image/svg+xml");
+    expect(ok.headers["set-cookie"]).toBeUndefined();
+    expect(String(ok.body)).toContain('fill="#ffffff"');
+    expect(String(ok.body)).not.toMatch(/<script/i);
+    expect((await request(publicApp()).get("/api/chat/avatar/nope.svg")).status).toBe(404);
+    expect((await request(publicApp()).get("/api/chat/avatar/constructor.svg")).status).toBe(404);
   });
 });
 

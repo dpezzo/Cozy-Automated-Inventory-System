@@ -133,7 +133,7 @@ export default function ChatStylePage() {
                 <input type="text" value={style.greeting} maxLength={300} onChange={(e) => set("greeting", e.target.value)} />
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, gridColumn: "1 / -1" }}>
-                <span>Avatar picture address (optional, must start with https://)</span>
+                <span>Avatar picture address (optional: https://... or /api/chat/avatar/alpine.svg for the Alpine Dryers mark)</span>
                 <input type="text" value={style.avatarUrl} maxLength={300} onChange={(e) => set("avatarUrl", e.target.value)} />
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
@@ -141,6 +141,32 @@ export default function ChatStylePage() {
                 <select value={style.fontFamily} onChange={(e) => set("fontFamily", e.target.value as ChatStyle["fontFamily"])}>
                   {FONT_CHOICES.map((f) => <option key={f} value={f}>{FONT_LABELS[f]}</option>)}
                 </select>
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <span>Heading font (title, buttons, launcher)</span>
+                <select value={style.headingFontFamily} onChange={(e) => set("headingFontFamily", e.target.value as ChatStyle["headingFontFamily"])}>
+                  <option value="same">Same as the text font</option>
+                  {FONT_CHOICES.map((f) => <option key={f} value={f}>{FONT_LABELS[f]}</option>)}
+                </select>
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <span>Tagline under the name</span>
+                <input type="text" value={style.tagline} maxLength={80} onChange={(e) => set("tagline", e.target.value)} />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <span>Contact button shape</span>
+                <select value={style.buttonShape} onChange={(e) => set("buttonShape", e.target.value as ChatStyle["buttonShape"])}>
+                  <option value="pill">Small rounded pill</option>
+                  <option value="square">Wide square button</option>
+                </select>
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input type="checkbox" checked={style.uppercaseHeadings} onChange={(e) => set("uppercaseHeadings", e.target.checked)} />
+                <span>Headings and buttons in capitals</span>
+              </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <input type="checkbox" checked={style.launcherGlow} onChange={(e) => set("launcherGlow", e.target.checked)} />
+                <span>Glowing launcher with an accent-colored icon</span>
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <span>Button side of the screen</span>
