@@ -53,10 +53,29 @@ export function buildSystemPrompt(content: PromptContent): string {
   return sections.join("\n");
 }
 
-/** Splits the handoff token off a reply. */
-export function extractContactToken(reply: string): { reply: string; suggestContact: boolean } {
-  if (!reply.includes(CONTACT_TOKEN)) return { reply: reply.trim(), suggestContact: false };
-  return { reply: reply.split(CONTACT_TOKEN).join("").trim(), suggestContact: true };
+/** The choices on the contact form's "What can we help you with?" list, keyed by the short name the bot writes in its token. */
+export const CONTACT_SUBJECTS: Record<string, string> = {
+  questions: "Questions",
+  "order-status": "Order Status",
+  returns: "Returns",
+  "product-support": "Product Support",
+  other: "Other",
+};
+
+const CONTACT_TOKEN_RE = /\[CONTACT_FORM(?::\s*([A-Za-z-]+)\s*)?\]/g;
+
+/** Splits the handoff token (plain, or with a subject such as [CONTACT_FORM:returns]) off a reply. */
+export function extractContactToken(reply: string): { reply: string; suggestContact: boolean; contactSubject?: string } {
+  let subject: string | undefined;
+  let found = false;
+  const cleaned = reply.replace(CONTACT_TOKEN_RE, (_m, key?: string) => {
+    found = true;
+    const label = key ? CONTACT_SUBJECTS[key.toLowerCase()] : undefined;
+    if (label && !subject) subject = label;
+    return "";
+  });
+  if (!found) return { reply: reply.trim(), suggestContact: false };
+  return { reply: cleaned.trim(), suggestContact: true, ...(subject ? { contactSubject: subject } : {}) };
 }
 
 /** Questions about airflow in general (no product line named) get a fixed answer without calling the model. */

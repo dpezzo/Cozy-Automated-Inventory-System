@@ -39,7 +39,7 @@ export function monthStartIso(now: number): string {
 /** The result of one try in the admin test box. Test chats are never saved as transcripts. */
 export interface TestChatResult {
   status: number;
-  body: { reply?: string; suggestContact?: boolean; shortcut?: boolean; model?: string; costUsd?: number | null; pricingMatrix?: PricingMatrix; error?: string };
+  body: { reply?: string; suggestContact?: boolean; contactSubject?: string; shortcut?: boolean; model?: string; costUsd?: number | null; pricingMatrix?: PricingMatrix; error?: string };
 }
 
 export function createChatService(options: ChatServiceOptions) {
@@ -148,10 +148,10 @@ export function createChatService(options: ChatServiceOptions) {
     try {
       const result = await chosen.complete({ system, messages: checked.messages, maxTokens: 1024 });
       if (result.refused) return { status: 502, body: { error: MESSAGES.unavailable } };
-      const { reply, suggestContact } = extractContactToken(result.text);
+      const { reply, suggestContact, contactSubject } = extractContactToken(result.text);
       if (!reply) return { status: 502, body: { error: MESSAGES.empty } };
       const pricingMatrix = shouldIncludePricingMatrix(latest) ? buildPricingMatrix(parseEditableContent(input.contentJson)) : undefined;
-      return { status: 200, body: { reply, suggestContact, shortcut: false, model: result.model, costUsd: costUsd(result.model, result.usage), ...(pricingMatrix ? { pricingMatrix } : {}) } };
+      return { status: 200, body: { reply, suggestContact, ...(contactSubject ? { contactSubject } : {}), shortcut: false, model: result.model, costUsd: costUsd(result.model, result.usage), ...(pricingMatrix ? { pricingMatrix } : {}) } };
     } catch (err) {
       if (err instanceof ModelBusyError) return { status: 503, body: { error: MESSAGES.busy } };
       return { status: 502, body: { error: MESSAGES.unavailable } };

@@ -52,6 +52,16 @@ describe("extractContactToken", () => {
   it("removes the token and flags the handoff", () => {
     expect(extractContactToken(`Our team can help.\n${CONTACT_TOKEN}`)).toEqual({ reply: "Our team can help.", suggestContact: true });
   });
+  it("reads the subject from the token so the contact form can open on it", () => {
+    expect(extractContactToken("Our team can help.\n[CONTACT_FORM:returns]")).toEqual({ reply: "Our team can help.", suggestContact: true, contactSubject: "Returns" });
+    expect(extractContactToken("Sure.\n[CONTACT_FORM:order-status]").contactSubject).toBe("Order Status");
+    expect(extractContactToken("Sure.\n[CONTACT_FORM:Product-Support]").contactSubject).toBe("Product Support");
+    expect(extractContactToken("Sure.\n[CONTACT_FORM:questions]").contactSubject).toBe("Questions");
+    expect(extractContactToken("Sure.\n[CONTACT_FORM:other]").contactSubject).toBe("Other");
+  });
+  it("still hands off, with no subject, when the subject is not one of the form's choices", () => {
+    expect(extractContactToken("Sure.\n[CONTACT_FORM:made-up]")).toEqual({ reply: "Sure.", suggestContact: true });
+  });
   it("leaves a normal reply alone", () => {
     expect(extractContactToken("Yes, it works in Japan.")).toEqual({ reply: "Yes, it works in Japan.", suggestContact: false });
   });

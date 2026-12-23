@@ -295,8 +295,17 @@
       } else if (restoreFocus) launcher.focus();
     }
 
-    function contactNode() {
-      if (contactHref) return text(el("a", "sbot__contact", { href: contactHref }), "Go to Contact Form");
+    function contactNode(subject) {
+      if (contactHref) {
+        // Open the form on the matching "What can we help you with?" choice when the bot named one.
+        var href = contactHref;
+        if (subject) {
+          var hash = href.indexOf("#");
+          var base = hash >= 0 ? href.slice(0, hash) : href;
+          href = base + (base.indexOf("?") >= 0 ? "&" : "?") + "contactSubject=" + encodeURIComponent(subject) + (hash >= 0 ? href.slice(hash) : "");
+        }
+        return text(el("a", "sbot__contact", { href: href }), "Go to Contact Form");
+      }
       if (phoneDigits) return text(el("a", "sbot__contact", { href: "tel:" + phoneDigits }), "Call " + links.phone);
       return null;
     }
@@ -348,7 +357,7 @@
           appendLinked(bubble, m.content, links);
           if (m.pricingMatrix) bubble.appendChild(matrixNode(m.pricingMatrix));
           if (m.suggestContact) {
-            var c = contactNode();
+            var c = contactNode(m.contactSubject);
             if (c) {
               bubble.appendChild(document.createElement("br"));
               bubble.appendChild(c);
@@ -416,7 +425,7 @@
             if (data && typeof data.conversationId === "string") conversationId = data.conversationId;
             if (res.ok && data && typeof data.reply === "string" && data.reply) {
               replyCount += 1;
-              messages.push({ role: "assistant", content: data.reply, suggestContact: !!data.suggestContact, pricingMatrix: data.pricingMatrix && Array.isArray(data.pricingMatrix.rows) ? data.pricingMatrix : null, replyNumber: replyCount, rating: null });
+              messages.push({ role: "assistant", content: data.reply, suggestContact: !!data.suggestContact, contactSubject: typeof data.contactSubject === "string" ? data.contactSubject.slice(0, 40) : "", pricingMatrix: data.pricingMatrix && Array.isArray(data.pricingMatrix.rows) ? data.pricingMatrix : null, replyNumber: replyCount, rating: null });
               status.textContent = "Assistant replied";
             } else {
               error = data && typeof data.error === "string" && data.error ? data.error.slice(0, 300) : GENERIC_ERROR;

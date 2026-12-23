@@ -54,7 +54,7 @@ export interface EngineDeps {
 
 export interface ChatResult {
   status: number;
-  body: { reply?: string; suggestContact?: boolean; pricingMatrix?: PricingMatrix; error?: string };
+  body: { reply?: string; suggestContact?: boolean; contactSubject?: string; pricingMatrix?: PricingMatrix; error?: string };
 }
 
 export function createChatEngine(deps: EngineDeps) {
@@ -99,11 +99,11 @@ export function createChatEngine(deps: EngineDeps) {
     try {
       const result = await deps.model.complete({ system: await deps.systemPrompt(), messages, maxTokens });
       if (result.refused) return { status: 502, body: { error: MESSAGES.unavailable } };
-      const { reply, suggestContact } = extractContactToken(result.text);
+      const { reply, suggestContact, contactSubject } = extractContactToken(result.text);
       if (!reply) return { status: 502, body: { error: MESSAGES.empty } };
       await save({ meta: input.meta, messages, reply, suggestContact, model: result.model, usage: result.usage, costUsd: costUsd(result.model, result.usage), shortcut: false });
       const pricingMatrix = await tableFor(latest);
-      return { status: 200, body: { reply, suggestContact, ...(pricingMatrix ? { pricingMatrix } : {}) } };
+      return { status: 200, body: { reply, suggestContact, ...(contactSubject ? { contactSubject } : {}), ...(pricingMatrix ? { pricingMatrix } : {}) } };
     } catch (err) {
       if (err instanceof ModelBusyError) return { status: 503, body: { error: MESSAGES.busy } };
       return { status: 502, body: { error: MESSAGES.unavailable } };
