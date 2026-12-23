@@ -35,7 +35,11 @@ export function TestChatCard({ target, draftSavedAt, publishedAt, dirty }: { tar
   useEffect(() => {
     if (source === "draft" && !draftSavedAt && publishedAt) setSource("published");
   }, [source, draftSavedAt, publishedAt]);
-  useEffect(() => endRef.current?.scrollIntoView?.({ block: "nearest" }), [turns, busy]);
+  // The braces matter: an effect must return nothing or a cleanup function, and some browsers return a value
+  // from scrollIntoView, which makes React throw on the next run and blank the whole page.
+  useEffect(() => {
+    endRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [turns, busy]);
 
   function chooseSource(next: "draft" | "published") {
     setSource(next);
