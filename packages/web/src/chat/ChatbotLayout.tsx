@@ -3,8 +3,8 @@ import { Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } from "
 import { Bot } from "lucide-react";
 import { useAuth } from "../AuthContext";
 import { EditModal } from "../components/EditModal";
-import { environmentOf, isChatTarget, storeOf, targetOf, type ChatEnvironment, type ChatStoreName, type ChatTarget } from "./chatApi";
-import { TargetBand } from "./TargetBand";
+import { environmentOf, isChatTarget, storeOf, targetOf, type ChatStoreName, type ChatTarget } from "./chatApi";
+import { STORE_BG, TargetBand } from "./TargetBand";
 import type { ChatOutletContext } from "./useChatTarget";
 
 // The paths stay the same as before so saved links keep working; only the words people read changed.
@@ -34,7 +34,7 @@ function Segmented<T extends string>({
 }: {
   label: string;
   value: T;
-  options: { value: T; text: string }[];
+  options: { value: T; text: string; swatch?: string }[];
   onPick: (v: T) => void;
 }) {
   return (
@@ -43,6 +43,12 @@ function Segmented<T extends string>({
       <span role="group" aria-label={label} className="chat-seg">
         {options.map((o) => (
           <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onPick(o.value)}>
+            {o.swatch && (
+              <span
+                aria-hidden
+                style={{ display: "inline-block", width: 10, height: 10, borderRadius: 3, background: o.swatch, marginRight: 6, verticalAlign: "baseline" }}
+              />
+            )}
             {o.text}
           </button>
         ))}
@@ -59,6 +65,8 @@ export default function ChatbotLayout() {
   const [dirty, setDirty] = useState(false);
   // When a screen has unsaved edits, leaving asks first, in a window on the page (not the browser's plain pop-up).
   const [leave, setLeave] = useState<{ go: () => void } | null>(null);
+  // Going to a live version asks first (going to the test copy is harmless, so it does not).
+  const [toLive, setToLive] = useState<ChatTarget | null>(null);
 
   // Closing or reloading the browser tab with unsaved edits also asks first.
   useEffect(() => {
@@ -102,6 +110,13 @@ export default function ChatbotLayout() {
     });
   }
 
+  /** The "Switch to Live / Switch to Test" link in the band. Live asks first; Test does not. */
+  function switchEnvironment() {
+    const next = targetOf(storeOf(current), environmentOf(current) === "live" ? "dev" : "live");
+    if (environmentOf(next) === "live") setToLive(next);
+    else switchTo(next);
+  }
+
   const ctx: ChatOutletContext = { setDirty };
 
   return (
@@ -109,25 +124,16 @@ export default function ChatbotLayout() {
       <h2 style={{ display: "flex", alignItems: "center", gap: 8, margin: "0 0 10px" }}>
         <Bot size={24} strokeWidth={2.25} aria-hidden /> Chatbot
       </h2>
-      <TargetBand target={current}>
+      <TargetBand target={current} onSwitchEnvironment={switchEnvironment}>
         <div className="chat-seg-row">
           <Segmented<ChatStoreName>
             label="Website"
             value={storeOf(current)}
             options={[
-              { value: "alpine", text: "Alpine Dryers" },
-              { value: "cozy", text: "CozyWinters" },
+              { value: "alpine", text: "Alpine Dryers", swatch: STORE_BG.alpine },
+              { value: "cozy", text: "CozyWinters", swatch: STORE_BG.cozy },
             ]}
             onPick={(s) => switchTo(targetOf(s, environmentOf(current)))}
-          />
-          <Segmented<ChatEnvironment>
-            label="Version"
-            value={environmentOf(current)}
-            options={[
-              { value: "live", text: "Live" },
-              { value: "dev", text: "Test only" },
-            ]}
-            onPick={(e) => switchTo(targetOf(storeOf(current), e))}
           />
         </div>
       </TargetBand>
@@ -157,6 +163,31 @@ export default function ChatbotLayout() {
       <p className="chat-tab-hint">{currentTab.hint}</p>
       {/* Keyed by target so nothing from the previous target can stay on screen under the new band. */}
       <Outlet key={current} context={ctx} />
+
+      {toLive && (
+        <EditModal title={`Switch to ${storeOf(toLive) === "alpine" ? "Alpine Dryers" : "CozyWinters"} LIVE?`} onClose={() => setToLive(null)} width={460}>
+          <p>
+            You will be looking at real customer chats on the {storeOf(toLive) === "alpine" ? "Alpine Dryers" : "CozyWinters"} website, and
+            anything you publish or change there goes to the live website.
+          </p>
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <button type="button" onClick={() => setToLive(null)} autoFocus>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                const next = toLive;
+                setToLive(null);
+                switchTo(next);
+              }}
+            >
+              Switch to Live
+            </button>
+          </div>
+        </EditModal>
+      )}
 
       {leave && (
         <EditModal title="Leave without saving?" onClose={() => setLeave(null)} width={460}>

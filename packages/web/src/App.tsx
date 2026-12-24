@@ -104,7 +104,8 @@ function Shell({ children }: { children: React.ReactNode }) {
           )}
         </nav>
         <div style={{ marginTop: 32, fontSize: 12, color: "var(--muted)", display: "flex", flexDirection: "column", gap: 8 }}>
-          {activeSite && (
+          {/* This pill is about the inventory Miva connection only; the chatbot screens have their own band, so it is hidden there. */}
+          {activeSite && !location.pathname.startsWith("/chatbot") && (
             <div
               className={`pill ${activeSite === "live" ? "clean" : "blocked"}`}
               style={{ alignSelf: "flex-start" }}

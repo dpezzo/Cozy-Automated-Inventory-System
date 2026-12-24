@@ -2,6 +2,15 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-24 - Chatbot band shows the website by color and logo (T30)
+
+The band at the top of the Chatbot screens was changed so the color says which website you are on, and live versus test is shown another way. Screens only: no server, database or safety-rule changes.
+
+- Color is now the website: Alpine Dryers is orange and CozyWinters is deep red (the same colors each store's chat window uses). Each band shows that store's white logo, and the Website buttons carry a small color chip.
+- Live versus test no longer uses color: Live is a solid band with a white LIVE badge, Test is a diagonal-striped band with a black TEST ONLY badge, and the sentence under it stays.
+- The Live/Test switch moved out of the band's button group into a "Switch to Live" / "Switch to Test" link on the right of the band, like "Switch connection" on the inventory banner. Switching to Live opens a confirmation window naming the website; switching to Test does not ask. The unsaved-edits warning still applies.
+- The "LIVE Miva store" / "Dev Miva store" pill in the left menu is hidden on Chatbot pages, because it only describes the inventory Miva connection.
+
 ## 2026-12-23 - Chatbot admin screens made simpler (T30)
 
 The Chatbot screens (Overview, Chats, Bot answers, Appearance, Controls) were reorganized so they are easier to follow. Screens only: no server, database or safety-rule changes, and the four-target protections (red Live band, typed confirmations) are unchanged.
