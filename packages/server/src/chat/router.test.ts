@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import express from "express";
 import request from "supertest";
-import { createChatRouter } from "./router";
+import { clientIp, createChatRouter } from "./router";
 import type { ChatService } from "./service";
 
 function makeApp(service: ChatService) {
@@ -167,5 +167,21 @@ describe("chat location", () => {
     const res = await request(app).post("/api/chat").set("Origin", "https://dev.alpinedryers.com").send(goodBody);
     expect(res.status).toBe(200);
     expect(bad.calls[0]?.input.meta?.location).toBeNull();
+  });
+});
+
+describe("the visitor's real address", () => {
+  const req = (ip: string | undefined, xff?: string) => ({ ip, headers: xff === undefined ? {} : { "x-forwarded-for": xff } }) as Parameters<typeof clientIp>[0];
+  it("uses the connection's own address when it is a public one, and ignores the forwarded-for header", () => {
+    expect(clientIp(req("8.8.8.8", "1.2.3.4"))).toBe("8.8.8.8");
+  });
+  it("behind an internal proxy, takes the nearest public address from the right of the header", () => {
+    expect(clientIp(req("100.64.0.5", "9.9.9.9, 100.64.0.2"))).toBe("9.9.9.9");
+    expect(clientIp(req("10.0.0.1", "1.1.1.1, 8.8.8.8, 10.0.0.9"))).toBe("8.8.8.8"); // an address typed by the visitor (left) never wins
+  });
+  it("falls back to the connection address when the header has nothing usable", () => {
+    expect(clientIp(req("100.64.0.5"))).toBe("100.64.0.5");
+    expect(clientIp(req("100.64.0.5", "garbage, 10.1.1.1"))).toBe("100.64.0.5");
+    expect(clientIp(req(undefined))).toBeUndefined();
   });
 });

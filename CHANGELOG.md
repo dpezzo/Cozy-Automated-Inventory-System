@@ -8,6 +8,7 @@ All notable changes to the CozyWinters Olliix inventory reconciliation app are d
 - Location is looked up from the visitor's IP address when a chat starts, using MaxMind's free GeoLite2 City file kept on our own server (no outside call per chat). Only country, region and city are saved; the IP address is never saved. Chats saved before this change stay blank because the IP was never kept.
 - The lookup is off until `MAXMIND_ACCOUNT_ID` and `MAXMIND_LICENSE_KEY` are added as Railway variables. Without them, or if the download ever fails, chats work exactly as before and Location shows "Unknown". The file refreshes about weekly. Optional `GEOIP_DIR` sets where it is kept.
 - New migration `0024_chat_location.sql` (Postgres and SQLite): three new empty columns on `chat_conversations`. Additive only. New `maxmind` package.
+- Fix found while testing on the preview: behind Railway the server was seeing one of the host's internal proxy addresses (a different one from request to request), so the same visitor got different visitor codes and location could not work. The server now takes the visitor's real address from the forwarded-for header (nearest public address from the right, and only when the connection came through an internal proxy). This also makes the per-visitor chat limits track the real visitor instead of the proxy.
 - Privacy policy (Termageddon, T43) needs a line about the approximate location before the bot goes live.
 
 ## 2026-12-24 - Chatbot band shows the website by color and logo (T30)

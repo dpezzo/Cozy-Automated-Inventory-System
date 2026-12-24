@@ -1,7 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
+import { isIP } from "node:net";
 import { Router, type Request, type Response } from "express";
 import { AVATARS } from "./avatars";
 import { MESSAGES } from "./engine";
+import { isPrivateIp } from "./geo";
 import { hashVisitor, WindowLimiter } from "./limits";
 import type { ChatService } from "./service";
 import { resolveTarget, type ChatTarget } from "./targets";
@@ -22,6 +24,24 @@ function cleanPageUrl(raw: unknown, origin: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The visitor's real address. On Railway the connection arrives through the host's own proxies, so Express can see an
+ * internal address (and a different one from request to request). When that happens, take the nearest public address
+ * from the forwarded-for header, reading from the right so an address the visitor typed in cannot win. When the request
+ * did not come through an internal proxy, the header is ignored.
+ */
+export function clientIp(req: Pick<Request, "ip" | "headers">): string | undefined {
+  const direct = req.ip;
+  if (direct && !isPrivateIp(direct)) return direct;
+  const raw = req.headers["x-forwarded-for"];
+  const chain = (Array.isArray(raw) ? raw.join(",") : raw ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const ip = chain[i] as string;
+    if (isIP(ip.startsWith("::ffff:") ? ip.slice(7) : ip) !== 0 && !isPrivateIp(ip)) return ip;
+  }
+  return direct;
 }
 
 function safeLocation(extras: ChatRouterExtras, ip: string | undefined) {
@@ -181,11 +201,12 @@ export function createChatRouter(
     try {
       const body = (req.body ?? {}) as { messages?: unknown; conversationId?: unknown; pageUrl?: unknown };
       const conversationId = typeof body.conversationId === "string" && UUID.test(body.conversationId) ? body.conversationId : randomUUID();
-      const visitorHash = hashVisitor(req.ip ?? "unknown", visitorSalt);
+      const ip = clientIp(req);
+      const visitorHash = hashVisitor(ip ?? "unknown", visitorSalt);
       const result = await service.handle(target, {
         messages: body.messages,
         visitorKey: `${target}:${visitorHash}`,
-        meta: { conversationId, origin, pageUrl: cleanPageUrl(body.pageUrl, origin), visitorHash, location: safeLocation(extras, req.ip) },
+        meta: { conversationId, origin, pageUrl: cleanPageUrl(body.pageUrl, origin), visitorHash, location: safeLocation(extras, ip) },
       });
       res.status(result.status).json({ ...result.body, conversationId });
     } catch {
