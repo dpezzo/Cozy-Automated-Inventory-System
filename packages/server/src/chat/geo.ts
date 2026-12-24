@@ -14,7 +14,6 @@ export interface ChatLocation {
 
 export type LocationLookup = (ip: string | undefined) => ChatLocation | null;
 
-const NAME = "GeoLite2-City.mmdb";
 const MAX_AGE_MS = 7 * 24 * 3600 * 1000;
 const RETRY_MS = 6 * 3600 * 1000;
 
@@ -56,8 +55,9 @@ type Reader = { get(ip: string): unknown };
 export function createGeoLookup(env: NodeJS.ProcessEnv = process.env): { lookup: LocationLookup; stop(): void } {
   const accountId = env.MAXMIND_ACCOUNT_ID?.trim();
   const licenseKey = env.MAXMIND_LICENSE_KEY?.trim();
+  const edition = (env.MAXMIND_EDITION?.trim() || "GeoLite2-City").replace(/[^A-Za-z0-9_-]/g, "");
   const dir = env.GEOIP_DIR?.trim() || path.join(os.tmpdir(), "chat-geoip");
-  const file = path.join(dir, NAME);
+  const file = path.join(dir, `${edition}.mmdb`);
   let reader: Reader | null = null;
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
@@ -76,10 +76,13 @@ export function createGeoLookup(env: NodeJS.ProcessEnv = process.env): { lookup:
 
   async function download(): Promise<void> {
     if (!accountId || !licenseKey) return;
-    const url = "https://download.maxmind.com/geoip/databases/GeoLite2-City/download?suffix=tar.gz";
+    const url = `https://download.maxmind.com/geoip/databases/${edition}/download?suffix=tar.gz`;
     const auth = Buffer.from(`${accountId}:${licenseKey}`).toString("base64");
     const res = await fetch(url, { headers: { Authorization: `Basic ${auth}` }, redirect: "follow" });
-    if (!res.ok) throw new Error(`MaxMind download answered ${res.status}`);
+    if (!res.ok) {
+      const hint = res.status === 401 ? " (the account ID or license key was not accepted)" : res.status === 403 ? ` (this account may not include the ${edition} download; set MAXMIND_EDITION to the database the account has, such as GeoIP2-City)` : "";
+      throw new Error(`MaxMind download answered ${res.status}${hint}`);
+    }
     const mmdb = extractFromTar(gunzipSync(Buffer.from(await res.arrayBuffer())), ".mmdb");
     if (!mmdb || mmdb.length < 1_000_000) throw new Error("MaxMind download did not contain a usable city file");
     mkdirSync(dir, { recursive: true });
