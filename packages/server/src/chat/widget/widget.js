@@ -33,6 +33,19 @@
     return fetch(base + path, Object.assign({}, FETCH, init));
   }
 
+  // The visitor's country, as Cloudflare reports it to their own browser (a free page every Cloudflare site serves). Best
+  // effort: if the site is not behind Cloudflare or the page does not answer, chat works the same without it.
+  var country = null;
+  try {
+    fetch("/cdn-cgi/trace", { credentials: "same-origin", cache: "no-store" })
+      .then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (t) {
+        var m = /^loc=([A-Z]{2})$/m.exec(t || "");
+        if (m && m[1] !== "XX" && m[1] !== "T1") country = m[1];
+      })
+      .catch(function () {});
+  } catch (e) {}
+
   request("/api/chat/config")
     .then(function (r) { return r.ok ? r.json() : null; })
     .then(function (cfg) {
@@ -472,6 +485,7 @@
       while (real.length > 1 && real[0].role !== "user") real = real.slice(1);
       var out = { messages: real.map(function (m) { return { role: m.role, content: String(m.content).slice(0, SERVER_CONTENT_MAX) }; }), pageUrl: location.href };
       if (conversationId) out.conversationId = conversationId;
+      if (country) out.country = country;
       return out;
     }
 

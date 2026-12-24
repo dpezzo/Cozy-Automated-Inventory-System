@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import express from "express";
 import request from "supertest";
-import { clientIp, createChatRouter } from "./router";
+import { clientIp, createChatRouter, withCountryHint } from "./router";
 import type { ChatService } from "./service";
 
 function makeApp(service: ChatService) {
@@ -189,5 +189,25 @@ describe("the visitor's real address", () => {
     expect(clientIp(req("100.64.0.5"), false)).toBe("100.64.0.5");
     expect(clientIp(req("100.64.0.5", "garbage, 10.1.1.1"), false)).toBe("100.64.0.5");
     expect(clientIp(req(undefined), false)).toBeUndefined();
+  });
+});
+
+describe("country reported by the visitor's browser", () => {
+  const full = { country: "US", region: "Ohio", city: "Akron" };
+  it("is used only when the IP lookup found nothing", () => {
+    expect(withCountryHint(full, "CA")).toEqual(full);
+    expect(withCountryHint(null, "CA")).toEqual({ country: "CA", region: null, city: null });
+    expect(withCountryHint({ country: null, region: null, city: null }, "CA")).toEqual({ country: "CA", region: null, city: null });
+  });
+  it("ignores anything that is not a real two-letter country code", () => {
+    for (const bad of ["ca", "USA", "X", "XX", "T1", "<b>", 5, null, undefined, { a: 1 }]) expect(withCountryHint(null, bad)).toBeNull();
+  });
+  it("reaches the saved chat through the public route", async () => {
+    const { service, calls } = recordingService();
+    const app = express();
+    app.use(express.json());
+    app.use("/api/chat", createChatRouter(service, "salt"));
+    await request(app).post("/api/chat").set("Origin", "https://dev.alpinedryers.com").send({ ...goodBody, country: "CA" });
+    expect(calls[0]?.input.meta?.location).toEqual({ country: "CA", region: null, city: null });
   });
 });

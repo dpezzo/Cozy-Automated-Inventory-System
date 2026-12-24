@@ -61,6 +61,16 @@ export function clientIp(req: Pick<Request, "ip" | "headers">, railway: boolean 
   return direct;
 }
 
+/** The country the visitor's browser reported (from Cloudflare). Used only when the IP lookup found nothing; the IP lookup wins. */
+export function withCountryHint(
+  found: { country: string | null; region: string | null; city: string | null } | null,
+  hint: unknown,
+): { country: string | null; region: string | null; city: string | null } | null {
+  if (found && (found.country || found.region || found.city)) return found;
+  if (typeof hint === "string" && /^[A-Z]{2}$/.test(hint) && hint !== "XX" && hint !== "T1") return { country: hint, region: null, city: null };
+  return found;
+}
+
 function safeLocation(extras: ChatRouterExtras, ip: string | undefined) {
   try {
     return extras.lookupLocation?.(ip) ?? null;
@@ -216,14 +226,14 @@ export function createChatRouter(
       return;
     }
     try {
-      const body = (req.body ?? {}) as { messages?: unknown; conversationId?: unknown; pageUrl?: unknown };
+      const body = (req.body ?? {}) as { messages?: unknown; conversationId?: unknown; pageUrl?: unknown; country?: unknown };
       const conversationId = typeof body.conversationId === "string" && UUID.test(body.conversationId) ? body.conversationId : randomUUID();
       const ip = clientIp(req);
       const visitorHash = hashVisitor(ip ?? "unknown", visitorSalt);
       const result = await service.handle(target, {
         messages: body.messages,
         visitorKey: `${target}:${visitorHash}`,
-        meta: { conversationId, origin, pageUrl: cleanPageUrl(body.pageUrl, origin), visitorHash, location: safeLocation(extras, ip) },
+        meta: { conversationId, origin, pageUrl: cleanPageUrl(body.pageUrl, origin), visitorHash, location: withCountryHint(safeLocation(extras, ip), body.country) },
       });
       res.status(result.status).json({ ...result.body, conversationId });
     } catch {
