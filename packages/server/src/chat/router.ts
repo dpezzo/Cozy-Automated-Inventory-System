@@ -75,6 +75,21 @@ export function createChatRouter(
   const router = Router();
   const feedbackLimiter = new WindowLimiter(30, 60_000);
 
+  // TEMPORARY diagnostic (removed in the next commit): shows the caller's own address headers so the real-IP rule can be set correctly.
+  router.get("/_ipdebug", (req: Request, res: Response) => {
+    const h = req.headers;
+    res.set("Cache-Control", "no-store").json({
+      ip: req.ip,
+      xff: h["x-forwarded-for"] ?? null,
+      realIp: h["x-real-ip"] ?? null,
+      cf: h["cf-connecting-ip"] ?? null,
+      forwarded: h["forwarded"] ?? null,
+      trueClient: h["true-client-ip"] ?? null,
+      envoy: h["x-envoy-external-address"] ?? null,
+      railwayEdge: h["x-railway-edge"] ?? null,
+    });
+  });
+
   // Small header images (the site's own mark, in white). Public and cacheable; only names in AVATARS exist.
   router.get("/avatar/:name.svg", (req: Request, res: Response) => {
     const svg = Object.prototype.hasOwnProperty.call(AVATARS, req.params.name ?? "") ? AVATARS[req.params.name as string] : undefined;
