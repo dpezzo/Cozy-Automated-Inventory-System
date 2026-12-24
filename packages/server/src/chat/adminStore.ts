@@ -10,6 +10,11 @@ export interface ConversationSummary {
   target: string;
   origin: string;
   pageUrl: string | null;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  /** Short code for the visitor (the first 6 characters of the scrambled IP), so repeat visitors can be spotted. */
+  visitor: string | null;
   model: string | null;
   messageCount: number;
   costUsd: number;
@@ -110,6 +115,10 @@ export class SqliteChatAdminStore implements ChatAdminStore {
       target: String(r.target),
       origin: String(r.origin),
       pageUrl: (r.page_url as string | null) ?? null,
+      country: (r.country as string | null) ?? null,
+      region: (r.region as string | null) ?? null,
+      city: (r.city as string | null) ?? null,
+      visitor: r.visitor_hash ? String(r.visitor_hash).slice(0, 6) : null,
       model: (r.model as string | null) ?? null,
       messageCount: n(r.message_count),
       costUsd: n(r.cost_usd),
@@ -267,6 +276,10 @@ export class PostgresChatAdminStore implements ChatAdminStore {
       target: String(r.target),
       origin: String(r.origin),
       pageUrl: (r.page_url as string | null) ?? null,
+      country: (r.country as string | null) ?? null,
+      region: (r.region as string | null) ?? null,
+      city: (r.city as string | null) ?? null,
+      visitor: r.visitor_hash ? String(r.visitor_hash).slice(0, 6) : null,
       model: (r.model as string | null) ?? null,
       messageCount: n(r.message_count),
       costUsd: n(r.cost_usd),

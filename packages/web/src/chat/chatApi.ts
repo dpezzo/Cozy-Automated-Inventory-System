@@ -103,6 +103,12 @@ export interface ConversationSummary {
   target: ChatTarget;
   origin: string;
   pageUrl: string | null;
+  /** Where the chat came from (looked up from the IP when it started; the IP is never saved). Empty for older chats. */
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  /** Short code for the visitor, so repeat visitors can be spotted. */
+  visitor: string | null;
   model: string | null;
   messageCount: number;
   costUsd: number;
@@ -271,3 +277,20 @@ export const chatApi = {
     call<{ style: ChatStyle }>(`${t(target)}/style/copy-from`, send("POST", { fromTarget, confirmTarget })),
   audit: (target: ChatTarget) => call<{ rows: AuditRow[] }>(`${t(target)}/audit?limit=100`),
 };
+
+/** The page path a chat started on, or null when it was not saved or is not a web address. */
+export function pagePath(pageUrl: string | null): string | null {
+  if (!pageUrl) return null;
+  try {
+    return new URL(pageUrl).pathname || "/";
+  } catch {
+    return null;
+  }
+}
+
+/** Where a chat came from. "short" is for the list (region and country), "full" adds the city. Null when unknown. */
+export function locationLabel(c: Pick<ConversationSummary, "country" | "region" | "city">, style: "short" | "full" = "full"): string | null {
+  const parts = style === "full" ? [c.city, c.region, c.country] : [c.region, c.country];
+  const text = parts.filter(Boolean).join(", ");
+  return text || null;
+}

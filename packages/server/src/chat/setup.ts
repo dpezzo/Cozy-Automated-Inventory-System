@@ -11,6 +11,7 @@ import { getRetentionDays, isChatEnabled } from "./chatSettings";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { getLinks } from "./links";
+import { createGeoLookup } from "./geo";
 import { FONT_STACKS, getStyle } from "./style";
 import { PostgresChatStore, SqliteChatStore, type ChatStore } from "./store";
 
@@ -60,6 +61,7 @@ export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Pr
       return m;
     };
     const service = createChatService({ store, model, modelFor });
+    const geo = createGeoLookup();
     const salt = process.env.CHAT_VISITOR_SALT ?? process.env.SESSION_SECRET ?? "chat";
     app.use(
       "/api/chat",
@@ -81,6 +83,7 @@ export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Pr
         {
           setFeedback: (target, conversationId, replyNumber, rating) => store.setFeedback(target, conversationId, replyNumber, rating),
           widgetSource: readWidgetSource,
+          lookupLocation: geo.lookup,
         },
       ),
     );
@@ -99,7 +102,7 @@ export async function setupChat(app: Express, driver: "sqlite" | "postgres"): Pr
         return { email: user.email, role: user.role, isFinalApprover: user.isFinalApprover ?? false };
       },
     });
-    return { stop: () => purge.stop(), adminRouter };
+    return { stop: () => { purge.stop(); geo.stop(); }, adminRouter };
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error("Chat module could not start (the rest of the hub is unaffected):", err instanceof Error ? err.message : err);

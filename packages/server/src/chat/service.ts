@@ -103,6 +103,7 @@ export function createChatService(options: ChatServiceOptions) {
           origin: r.meta.origin,
           pageUrl: r.meta.pageUrl,
           visitorHash: r.meta.visitorHash,
+          location: r.meta.location ?? null,
           model: r.model,
           userMessage: r.messages.at(-1)?.content ?? "",
           reply: r.reply,

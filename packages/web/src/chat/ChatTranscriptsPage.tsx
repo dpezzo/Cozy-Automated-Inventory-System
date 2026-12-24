@@ -5,7 +5,7 @@ import { EditModal } from "../components/EditModal";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { formatEastern } from "../lib/format";
 import { ConfirmTargetModal } from "./ConfirmTargetModal";
-import { chatApi, ChatApiError, targetLabel, type ChatMessage, type ConversationSummary } from "./chatApi";
+import { chatApi, ChatApiError, targetLabel, pagePath, locationLabel, type ChatMessage, type ConversationSummary } from "./chatApi";
 import { useChatTarget } from "./useChatTarget";
 
 const PAGE = 50;
@@ -49,7 +49,9 @@ function ConversationModal({ id, onClose, onChanged }: { id: string; onClose: ()
           <>
             <p style={{ color: "var(--muted)", marginTop: 0 }}>
               {targetLabel(target)} · started {formatEastern(data.conversation.startedAt)} · {data.conversation.messageCount} messages · {usd(data.conversation.costUsd)}
-              {data.conversation.pageUrl ? ` · page ${new URL(data.conversation.pageUrl).pathname}` : ""}
+              {pagePath(data.conversation.pageUrl) ? ` · page ${pagePath(data.conversation.pageUrl)}` : ""}
+              {locationLabel(data.conversation) ? ` · from ${locationLabel(data.conversation)}` : ""}
+              {data.conversation.visitor ? ` · visitor ${data.conversation.visitor}` : ""}
               {data.conversation.endedInContact ? " · sent to the contact form" : ""}
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -185,11 +187,11 @@ export default function ChatTranscriptsPage() {
           <div className="table-scroll">
             <table>
               <thead>
-                <tr><th style={{ width: 170 }}>Last message</th><th>First question</th><th style={{ width: 70 }}>Messages</th><th style={{ width: 80 }}>Cost</th><th style={{ width: 180 }}>Flags</th></tr>
+                <tr><th style={{ width: 170 }}>Last message</th><th>First question</th><th style={{ width: 150 }}>Page</th><th style={{ width: 150 }}>Location</th><th style={{ width: 70 }}>Messages</th><th style={{ width: 80 }}>Cost</th><th style={{ width: 180 }}>Flags</th></tr>
               </thead>
               <tbody>
                 {rows.length === 0 && (
-                  <tr><td colSpan={5} style={{ color: "var(--muted)" }}>{flagged || contact || applied ? "No chats match these filters. Clear a filter to see more." : `No chats yet on ${targetLabel(target)}. They appear here as visitors use the chat.`}</td></tr>
+                  <tr><td colSpan={7} style={{ color: "var(--muted)" }}>{flagged || contact || applied ? "No chats match these filters. Clear a filter to see more." : `No chats yet on ${targetLabel(target)}. They appear here as visitors use the chat.`}</td></tr>
                 )}
                 {rows.map((r) => (
                   <tr key={r.id} onClick={() => setOpenId(r.id)} style={{ cursor: "pointer" }}>
@@ -198,6 +200,17 @@ export default function ChatTranscriptsPage() {
                       <button type="button" onClick={() => setOpenId(r.id)} style={{ border: 0, background: "none", padding: 0, textAlign: "left", color: "var(--blue)", fontWeight: 500 }}>
                         {r.firstQuestion ?? "(no question)"}
                       </button>
+                    </td>
+                    <td style={{ wordBreak: "break-all" }}>
+                      {pagePath(r.pageUrl) ? (
+                        <a href={r.pageUrl ?? undefined} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title={r.pageUrl ?? undefined}>{pagePath(r.pageUrl)}</a>
+                      ) : (
+                        <span style={{ color: "var(--muted)" }}>Not saved</span>
+                      )}
+                    </td>
+                    <td title={locationLabel(r) ?? undefined}>
+                      {locationLabel(r, "short") ?? <span style={{ color: "var(--muted)" }}>Unknown</span>}
+                      {r.visitor && <div style={{ color: "var(--muted)", fontSize: 11 }}>visitor {r.visitor}</div>}
                     </td>
                     <td>{r.messageCount}</td>
                     <td>{usd(r.costUsd)}</td>

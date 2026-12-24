@@ -11,6 +11,7 @@ export interface ExchangeInput {
   origin: string;
   pageUrl: string | null;
   visitorHash: string;
+  location?: { country: string | null; region: string | null; city: string | null } | null;
   model: string | null;
   userMessage: string;
   reply: string;
@@ -72,8 +73,8 @@ export class SqliteChatStore implements ChatStore {
     try {
       if (!existing) {
         this.db
-          .prepare("INSERT INTO chat_conversations (id, target, origin, page_url, visitor_hash, started_at, last_message_at) VALUES (?,?,?,?,?,?,?)")
-          .run(i.conversationId, i.target, i.origin, i.pageUrl, i.visitorHash, now, now);
+          .prepare("INSERT INTO chat_conversations (id, target, origin, page_url, visitor_hash, country, region, city, started_at, last_message_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+          .run(i.conversationId, i.target, i.origin, i.pageUrl, i.visitorHash, i.location?.country ?? null, i.location?.region ?? null, i.location?.city ?? null, now, now);
       }
       this.db
         .prepare("INSERT INTO chat_messages (id, conversation_id, role, content, created_at) VALUES (?,?,?,?,?)")
@@ -152,8 +153,8 @@ export class PostgresChatStore implements ChatStore {
         return; // never write into another target's conversation
       }
       if (!existing.rows[0]) {
-        await client.query("INSERT INTO chat_conversations (id, target, origin, page_url, visitor_hash) VALUES ($1,$2,$3,$4,$5)", [
-          i.conversationId, i.target, i.origin, i.pageUrl, i.visitorHash,
+        await client.query("INSERT INTO chat_conversations (id, target, origin, page_url, visitor_hash, country, region, city) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)", [
+          i.conversationId, i.target, i.origin, i.pageUrl, i.visitorHash, i.location?.country ?? null, i.location?.region ?? null, i.location?.city ?? null,
         ]);
       }
       await client.query("INSERT INTO chat_messages (conversation_id, role, content) VALUES ($1,'user',$2), ($1,'assistant',$3)", [i.conversationId, i.userMessage, i.reply]);

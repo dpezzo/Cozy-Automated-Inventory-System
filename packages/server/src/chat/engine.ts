@@ -20,6 +20,8 @@ export interface ChatMeta {
   origin: string;
   pageUrl: string | null;
   visitorHash: string;
+  /** Country, region and city from the visitor's IP, when the lookup is set up. Never the IP itself. */
+  location?: { country: string | null; region: string | null; city: string | null } | null;
 }
 
 export interface ChatRecord {

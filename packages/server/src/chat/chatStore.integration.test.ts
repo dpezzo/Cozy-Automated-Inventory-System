@@ -111,3 +111,14 @@ describe("SqliteChatStore", () => {
   });
 });
 
+describe("chat location (SQLite)", () => {
+  it("saves country, region and city for a new conversation, leaves them empty when unknown, and keeps the first value", async () => {
+    await store.recordExchange(exchange({ conversationId: "22222222-2222-4222-8222-222222222222", location: { country: "US", region: "Ohio", city: "Akron" } }));
+    await store.recordExchange(exchange({ conversationId: "22222222-2222-4222-8222-222222222222", location: { country: "CA", region: "Ontario", city: "Toronto" } }));
+    await store.recordExchange(exchange({ conversationId: "33333333-3333-4333-8333-333333333333", location: null }));
+    const a = raw().prepare("SELECT country, region, city FROM chat_conversations WHERE id = ?").get("22222222-2222-4222-8222-222222222222");
+    expect(a).toMatchObject({ country: "US", region: "Ohio", city: "Akron" });
+    const b = raw().prepare("SELECT country, region, city FROM chat_conversations WHERE id = ?").get("33333333-3333-4333-8333-333333333333");
+    expect(b).toMatchObject({ country: null, region: null, city: null });
+  });
+});

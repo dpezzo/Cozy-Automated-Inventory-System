@@ -24,6 +24,14 @@ function cleanPageUrl(raw: unknown, origin: string): string | null {
   }
 }
 
+function safeLocation(extras: ChatRouterExtras, ip: string | undefined) {
+  try {
+    return extras.lookupLocation?.(ip) ?? null;
+  } catch {
+    return null; // a location problem must never stop a chat
+  }
+}
+
 /**
  * The only public chat routes. They are mounted before the hub's session middleware so they can never set a cookie,
  * and they answer only the websites listed in targets.ts.
@@ -33,6 +41,8 @@ export interface ChatRouterExtras {
   setFeedback?: (target: ChatTarget, conversationId: string, replyNumber: number, rating: "up" | "down") => Promise<boolean>;
   /** The widget script served at /api/chat/widget.js. Null when the file could not be found. */
   widgetSource?: () => string | null;
+  /** Country, region and city for a visitor's IP (never stored, only the result is). Null when unknown or not set up. */
+  lookupLocation?: (ip: string | undefined) => { country: string | null; region: string | null; city: string | null } | null;
 }
 
 export function createChatRouter(
@@ -175,7 +185,7 @@ export function createChatRouter(
       const result = await service.handle(target, {
         messages: body.messages,
         visitorKey: `${target}:${visitorHash}`,
-        meta: { conversationId, origin, pageUrl: cleanPageUrl(body.pageUrl, origin), visitorHash },
+        meta: { conversationId, origin, pageUrl: cleanPageUrl(body.pageUrl, origin), visitorHash, location: safeLocation(extras, req.ip) },
       });
       res.status(result.status).json({ ...result.body, conversationId });
     } catch {

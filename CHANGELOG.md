@@ -2,6 +2,14 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-24 - Chatbot Chats list shows the page and where each chat came from (T30)
+
+- The Chats list has two new columns. **Page** is the page the visitor was on (a link to it). **Location** is where the chat came from, shown as region and country, with a short visitor code under it so repeat visitors can be spotted. The chat transcript window shows the full location (city, region, country) and the visitor code too.
+- Location is looked up from the visitor's IP address when a chat starts, using MaxMind's free GeoLite2 City file kept on our own server (no outside call per chat). Only country, region and city are saved; the IP address is never saved. Chats saved before this change stay blank because the IP was never kept.
+- The lookup is off until `MAXMIND_ACCOUNT_ID` and `MAXMIND_LICENSE_KEY` are added as Railway variables. Without them, or if the download ever fails, chats work exactly as before and Location shows "Unknown". The file refreshes about weekly. Optional `GEOIP_DIR` sets where it is kept.
+- New migration `0024_chat_location.sql` (Postgres and SQLite): three new empty columns on `chat_conversations`. Additive only. New `maxmind` package.
+- Privacy policy (Termageddon, T43) needs a line about the approximate location before the bot goes live.
+
 ## 2026-12-24 - Chatbot band shows the website by color and logo (T30)
 
 The band at the top of the Chatbot screens was changed so the color says which website you are on, and live versus test is shown another way. Screens only: no server, database or safety-rule changes.

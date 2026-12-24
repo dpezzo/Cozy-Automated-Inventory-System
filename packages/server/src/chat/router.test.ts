@@ -151,3 +151,21 @@ describe("public feedback route", () => {
   });
 });
 
+describe("chat location", () => {
+  it("passes the looked-up location to the saved chat, and a failing lookup never stops a chat", async () => {
+    const { service, calls } = recordingService();
+    const ok = express();
+    ok.use(express.json());
+    ok.use("/api/chat", createChatRouter(service, "salt", undefined, { lookupLocation: () => ({ country: "US", region: "Ohio", city: "Akron" }) }));
+    await request(ok).post("/api/chat").set("Origin", "https://dev.alpinedryers.com").send(goodBody);
+    expect(calls[0]?.input.meta?.location).toEqual({ country: "US", region: "Ohio", city: "Akron" });
+
+    const bad = recordingService();
+    const app = express();
+    app.use(express.json());
+    app.use("/api/chat", createChatRouter(bad.service, "salt", undefined, { lookupLocation: () => { throw new Error("db broken"); } }));
+    const res = await request(app).post("/api/chat").set("Origin", "https://dev.alpinedryers.com").send(goodBody);
+    expect(res.status).toBe(200);
+    expect(bad.calls[0]?.input.meta?.location).toBeNull();
+  });
+});
