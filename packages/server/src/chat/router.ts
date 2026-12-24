@@ -26,20 +26,37 @@ function cleanPageUrl(raw: unknown, origin: string): string | null {
   }
 }
 
+/** True when running on Railway, which sets these variables itself. Its edge servers overwrite any X-Real-IP a visitor sends. */
+const onRailway = () => Boolean(process.env.RAILWAY_ENVIRONMENT_NAME || process.env.RAILWAY_PROJECT_ID);
+
+const validIp = (ip: string) => isIP(ip.startsWith("::ffff:") ? ip.slice(7) : ip) !== 0;
+
 /**
- * The visitor's real address. On Railway the connection arrives through the host's own proxies, so Express can see an
- * internal address (and a different one from request to request). When that happens, take the nearest public address
- * from the forwarded-for header, reading from the right so an address the visitor typed in cannot win. When the request
- * did not come through an internal proxy, the header is ignored.
+ * The visitor's real address. Behind a host's proxies, Express's own req.ip is the proxy (on Railway, one of its edge
+ * servers, a different one from request to request), so the same visitor would look like different people.
+ * - On Railway: use X-Real-IP, which its edge sets itself (checked: a fake one sent by a visitor is overwritten), else the
+ *   first X-Forwarded-For entry.
+ * - Anywhere else: use the connection's address; only when that is an internal proxy address, take the nearest public
+ *   address from the right of X-Forwarded-For, so an address typed by the visitor (on the left) can never win.
  */
-export function clientIp(req: Pick<Request, "ip" | "headers">): string | undefined {
+export function clientIp(req: Pick<Request, "ip" | "headers">, railway: boolean = onRailway()): string | undefined {
+  const header = (name: string) => {
+    const v = req.headers[name];
+    return (Array.isArray(v) ? v.join(",") : v ?? "").trim();
+  };
+  if (railway) {
+    const real = header("x-real-ip");
+    if (real && validIp(real)) return real;
+    const first = header("x-forwarded-for").split(",")[0]?.trim();
+    if (first && validIp(first)) return first;
+    return req.ip;
+  }
   const direct = req.ip;
   if (direct && !isPrivateIp(direct)) return direct;
-  const raw = req.headers["x-forwarded-for"];
-  const chain = (Array.isArray(raw) ? raw.join(",") : raw ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  const chain = header("x-forwarded-for").split(",").map((x) => x.trim()).filter(Boolean);
   for (let i = chain.length - 1; i >= 0; i--) {
     const ip = chain[i] as string;
-    if (isIP(ip.startsWith("::ffff:") ? ip.slice(7) : ip) !== 0 && !isPrivateIp(ip)) return ip;
+    if (validIp(ip) && !isPrivateIp(ip)) return ip;
   }
   return direct;
 }
@@ -74,21 +91,6 @@ export function createChatRouter(
 ): Router {
   const router = Router();
   const feedbackLimiter = new WindowLimiter(30, 60_000);
-
-  // TEMPORARY diagnostic (removed in the next commit): shows the caller's own address headers so the real-IP rule can be set correctly.
-  router.get("/_ipdebug", (req: Request, res: Response) => {
-    const h = req.headers;
-    res.set("Cache-Control", "no-store").json({
-      ip: req.ip,
-      xff: h["x-forwarded-for"] ?? null,
-      realIp: h["x-real-ip"] ?? null,
-      cf: h["cf-connecting-ip"] ?? null,
-      forwarded: h["forwarded"] ?? null,
-      trueClient: h["true-client-ip"] ?? null,
-      envoy: h["x-envoy-external-address"] ?? null,
-      railwayEdge: h["x-railway-edge"] ?? null,
-    });
-  });
 
   // Small header images (the site's own mark, in white). Public and cacheable; only names in AVATARS exist.
   router.get("/avatar/:name.svg", (req: Request, res: Response) => {
