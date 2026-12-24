@@ -2,6 +2,19 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-23 - Chatbot admin screens made simpler (T30)
+
+The Chatbot screens (Overview, Chats, Bot answers, Appearance, Controls) were reorganized so they are easier to follow. Screens only: no server, database or safety-rule changes, and the four-target protections (red Live band, typed confirmations) are unchanged.
+
+- One header: the red Live / blue Test band now holds the Website and Version switches, replacing the separate switcher row. Tabs renamed (Transcripts to Chats, Answers to Bot answers, Look to Appearance, Settings to Controls) with a one-line description under the active tab. The web addresses did not change.
+- Overview leads with a "Needs your attention" list (chat off, nothing published, draft waiting, flagged answers, spend near the cap), each with a link to the fix. "Read the flagged chats" opens Chats already filtered (`?flagged=1`).
+- Bot answers: a sticky bar at the bottom with Undo, Save draft and Publish; sections open and close with a one-line summary; clearer section names; import and copy tools moved under "More tools"; version history collapsed; 1-2-3 steps explain edit, try, publish.
+- Controls: grouped (on or off, how long chats are kept, monthly cap with a progress bar); change history collapsed.
+- Chats: the two filters are now toggle buttons, with clearer empty-state wording.
+- Unsaved edits now ask in a window on the page (and on closing the browser tab) instead of the browser's plain pop-up.
+- Fixed: the "type MONTHLY CAP" box on the cap dialog could not be typed into (its value was derived from a flag, so each key press cleared it).
+- Full web build and 60 server test files pass; the chat screens have no web tests.
+
 ## 2026-12-22 - Non-dropship products report (T47)
 
 Cale wants to review the stock status of every Miva product the hub does not manage (not flagged dropship), the way dropship products are reviewed, with no vendor file involved.

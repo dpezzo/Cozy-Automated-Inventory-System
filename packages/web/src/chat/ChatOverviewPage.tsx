@@ -1,10 +1,47 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { CheckCircle2 } from "lucide-react";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { chatApi, ChatApiError, targetLabel, type Overview } from "./chatApi";
 import { useChatTarget } from "./useChatTarget";
 
 const usd = (n: number) => `$${n.toFixed(n < 1 ? 4 : 2)}`;
+
+interface Attention {
+  key: string;
+  level: "bad" | "warn" | "info";
+  text: string;
+  to: string;
+  action: string;
+}
+
+/** The things that need a person, most urgent first. An empty list means nothing to do. */
+function attentionItems(data: Overview, base: string, pctOfCap: number): Attention[] {
+  const items: Attention[] = [];
+  const s = data.last30Days;
+  if (!data.enabled) {
+    items.push({ key: "off", level: "warn", text: "The chat is turned off. Visitors see the contact-form message instead of an answer.", to: `${base}/settings`, action: "Open Controls" });
+  }
+  if (!data.hasPublished) {
+    items.push({ key: "nopub", level: "bad", text: "No answers are published yet, so the bot cannot answer on this website.", to: `${base}/answers`, action: "Open Bot answers" });
+  }
+  if (data.hasDraft) {
+    items.push({ key: "draft", level: "info", text: "A saved draft is waiting. The bot is not using it until it is published.", to: `${base}/answers`, action: "Review the draft" });
+  }
+  if (s.flaggedCount > 0) {
+    items.push({
+      key: "flagged",
+      level: "bad",
+      text: `${s.flaggedCount} answer${s.flaggedCount === 1 ? " was" : "s were"} flagged as wrong in the last 30 days.`,
+      to: `${base}/transcripts?flagged=1`,
+      action: "Read the flagged chats",
+    });
+  }
+  if (pctOfCap >= 80) {
+    items.push({ key: "cap", level: pctOfCap >= 100 ? "bad" : "warn", text: `${pctOfCap.toFixed(0)}% of this month's spending cap is used. At 100% the bot stops answering until next month.`, to: `${base}/settings`, action: "Open Controls" });
+  }
+  return items;
+}
 
 export default function ChatOverviewPage() {
   const target = useChatTarget();
@@ -23,43 +60,55 @@ export default function ChatOverviewPage() {
   const s = data.last30Days;
   const base = `/chatbot/${target}`;
   const pctOfCap = data.monthlyCapUsd > 0 ? Math.min(100, (data.spendThisMonthUsd / data.monthlyCapUsd) * 100) : 0;
+  const attention = attentionItems(data, base, pctOfCap);
 
   return (
     <div>
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-          <h3 style={{ margin: 0 }}>{targetLabel(target)}</h3>
-          <span className={`pill ${data.enabled ? "clean" : "unchanged"}`}>{data.enabled ? "Chat is ON" : "Chat is OFF"}</span>
-          <span className="pill unchanged">{data.hasPublished ? "Has published answers" : "No published answers yet"}</span>
-          {data.hasDraft && <span className="pill warning">Has a saved draft</span>}
+          <h3 style={{ margin: 0 }}>{data.enabled ? `The chat is on for ${targetLabel(target)}` : `The chat is off for ${targetLabel(target)}`}</h3>
+          <span className={`pill ${data.enabled ? "clean" : "unchanged"}`}>{data.enabled ? "On" : "Off"}</span>
+          <span className={`pill ${data.hasPublished ? "clean" : "blocked"}`}>{data.hasPublished ? "Answers published" : "No answers published"}</span>
+          {data.hasDraft && <span className="pill warning">Draft waiting</span>}
         </div>
-        {!data.hasPublished && (
-          <p style={{ color: "var(--muted)" }}>
-            The bot cannot answer on this target until answers are published. Go to <Link to={`${base}/answers`}>Answers</Link>.
-          </p>
-        )}
-        <p style={{ color: "var(--muted)", marginBottom: 0 }}>
-          Chats are kept {data.retentionDays} days on this target. Numbers below are for the last 30 days and count only this target.
-        </p>
       </div>
 
+      <div className="card">
+        <h3>Needs your attention</h3>
+        {attention.length === 0 ? (
+          <p style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--green)", margin: 0 }}>
+            <CheckCircle2 size={18} aria-hidden /> Nothing needs attention right now.
+          </p>
+        ) : (
+          <ul className="chat-attn">
+            {attention.map((a) => (
+              <li key={a.key} className={a.level === "info" ? "" : a.level === "bad" ? "bad" : "warn"}>
+                <span className="grow">{a.text}</span>
+                <Link to={a.to}>{a.action}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <h3 style={{ margin: "18px 0 8px" }}>Last 30 days on this website</h3>
       <div className="grid cols-4" style={{ marginBottom: 14 }}>
-        <div className="stat"><div className="value">{s.conversations}</div><div className="label">Conversations</div></div>
+        <div className="stat"><div className="value">{s.conversations}</div><div className="label">Chats</div></div>
         <div className="stat"><div className="value">{s.messages}</div><div className="label">Messages</div></div>
         <div className="stat"><div className="value">{s.contactCount}</div><div className="label">Sent to the contact form</div></div>
         <div className="stat"><div className="value">{s.flaggedCount}</div><div className="label">Answers flagged as wrong</div></div>
       </div>
 
       <div className="card">
-        <h3>AI spend</h3>
+        <h3>AI spending</h3>
         <p style={{ marginTop: 0 }}>
-          This target, last 30 days: <strong>{usd(s.costUsd)}</strong> ({s.inputTokens.toLocaleString()} tokens in, {s.outputTokens.toLocaleString()} out).
+          This website, last 30 days: <strong>{usd(s.costUsd)}</strong> ({s.inputTokens.toLocaleString()} tokens in, {s.outputTokens.toLocaleString()} out).
         </p>
         <p>
-          All four targets this month: <strong>{usd(data.spendThisMonthUsd)}</strong> of the <strong>{usd(data.monthlyCapUsd)}</strong> monthly cap. When the cap is reached the bot stops answering until next month.
+          All four chats together this month: <strong>{usd(data.spendThisMonthUsd)}</strong> of the <strong>{usd(data.monthlyCapUsd)}</strong> monthly cap. The cap is one shared number, changed under <Link to={`${base}/settings`}>Controls</Link>.
         </p>
-        <div style={{ height: 10, background: "var(--panel-2)", borderRadius: 6, overflow: "hidden" }} aria-label={`${pctOfCap.toFixed(0)} percent of the monthly cap used`}>
-          <div style={{ width: `${pctOfCap}%`, height: "100%", background: pctOfCap > 80 ? "var(--red)" : "var(--green)" }} />
+        <div className="chat-meter" role="img" aria-label={`${pctOfCap.toFixed(0)} percent of the monthly cap used`}>
+          <div style={{ width: `${pctOfCap}%`, background: pctOfCap > 80 ? "var(--red)" : "var(--green)" }} />
         </div>
       </div>
 
@@ -84,6 +133,7 @@ export default function ChatOverviewPage() {
             </table>
           </div>
         )}
+        <p style={{ color: "var(--muted)", marginBottom: 0, marginTop: 10 }}>Chats are kept {data.retentionDays} days on this website.</p>
       </div>
     </div>
   );

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Flag, Search, Trash2 } from "lucide-react";
 import { EditModal } from "../components/EditModal";
 import { ErrorBanner } from "../components/ErrorBanner";
@@ -131,8 +132,10 @@ export default function ChatTranscriptsPage() {
   const target = useChatTarget();
   const [search, setSearch] = useState("");
   const [applied, setApplied] = useState("");
-  const [flagged, setFlagged] = useState(false);
-  const [contact, setContact] = useState(false);
+  // The Overview links here with ?flagged=1 so "Read the flagged chats" lands on exactly those chats.
+  const [params] = useSearchParams();
+  const [flagged, setFlagged] = useState(params.get("flagged") === "1");
+  const [contact, setContact] = useState(params.get("contact") === "1");
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<ConversationSummary[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -165,13 +168,15 @@ export default function ChatTranscriptsPage() {
           <Search size={15} />
           <input type="text" placeholder="Search what visitors and the bot said" aria-label="Search chats" value={search} onChange={(e) => setSearch(e.target.value)} style={{ width: 320 }} />
         </form>
-        <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
-          <input type="checkbox" checked={flagged} onChange={(e) => { setOffset(0); setFlagged(e.target.checked); }} /> Flagged as wrong
-        </label>
-        <label style={{ display: "flex", gap: 4, alignItems: "center" }}>
-          <input type="checkbox" checked={contact} onChange={(e) => { setOffset(0); setContact(e.target.checked); }} /> Sent to the contact form
-        </label>
-        <span style={{ marginLeft: "auto", color: "var(--muted)" }}>{total} chats on {targetLabel(target)}</span>
+        <button type="button" className="chat-chip" aria-pressed={flagged} onClick={() => { setOffset(0); setFlagged(!flagged); }}>
+          <Flag size={13} aria-hidden /> Flagged as wrong
+        </button>
+        <button type="button" className="chat-chip" aria-pressed={contact} onClick={() => { setOffset(0); setContact(!contact); }}>
+          Sent to the contact form
+        </button>
+        <span style={{ marginLeft: "auto", color: "var(--muted)" }} aria-live="polite">
+          {total} {total === 1 ? "chat" : "chats"} on {targetLabel(target)}{flagged || contact ? " (filtered)" : ""}
+        </span>
       </div>
       {error && <ErrorBanner message={error} />}
       {!rows && !error && <div>Loading...</div>}
@@ -180,11 +185,11 @@ export default function ChatTranscriptsPage() {
           <div className="table-scroll">
             <table>
               <thead>
-                <tr><th style={{ width: 170 }}>Last message</th><th>First question</th><th style={{ width: 70 }}>Messages</th><th style={{ width: 80 }}>Cost</th><th style={{ width: 180 }}>Notes</th></tr>
+                <tr><th style={{ width: 170 }}>Last message</th><th>First question</th><th style={{ width: 70 }}>Messages</th><th style={{ width: 80 }}>Cost</th><th style={{ width: 180 }}>Flags</th></tr>
               </thead>
               <tbody>
                 {rows.length === 0 && (
-                  <tr><td colSpan={5} style={{ color: "var(--muted)" }}>No chats match on this target.</td></tr>
+                  <tr><td colSpan={5} style={{ color: "var(--muted)" }}>{flagged || contact || applied ? "No chats match these filters. Clear a filter to see more." : `No chats yet on ${targetLabel(target)}. They appear here as visitors use the chat.`}</td></tr>
                 )}
                 {rows.map((r) => (
                   <tr key={r.id} onClick={() => setOpenId(r.id)} style={{ cursor: "pointer" }}>
