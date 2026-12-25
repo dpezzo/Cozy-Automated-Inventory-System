@@ -2,8 +2,11 @@ import { getRepository, type AutopilotOutcome } from "../db";
 import { deliverEmail } from "../mail/deliverEmail";
 import { getResendClient } from "../mail/resendClient";
 import type { BrakeResult } from "./brake";
+import { allowReport, AUTOPILOT_REPORT_HEADER, MAX_REPORTS_PER_HOUR } from "./reportGuard";
 
 export interface AutopilotReportData {
+  /** False when the sender must not get a copy (mail that came through a group, or from our own mailbox). Default true. */
+  copySender?: boolean;
   outcome: AutopilotOutcome;
   vendorLabel: string | null;
   sender: string | null;
@@ -106,22 +109,38 @@ export async function listAdminRecipients(): Promise<string[]> {
 }
 
 /**
- * Emails the report to the admins, and a copy to the sender (who is always an
- * approved address by this point, so this can't be used to bounce mail at a
- * stranger). Never throws: a failed email must not undo or hide a processed message.
+ * Emails the report to the admins, and a copy to the sender (unless `copySender`
+ * is false: mail that came through a group, or from our own mailbox, would land
+ * straight back in the inbox). Capped per hour as a last line of defence. Never throws: a failed email must not undo or hide a processed message.
  */
 export async function sendAutopilotReport(data: AutopilotReportData): Promise<void> {
   try {
     const resend = getResendClient();
     if (!resend) return;
     const to = new Set(await listAdminRecipients());
-    if (data.sender && data.outcome !== "IGNORED") to.add(data.sender);
+    if (data.sender && data.outcome !== "IGNORED" && data.copySender !== false) to.add(data.sender);
     if (to.size === 0) return;
+    if (!allowReport()) {
+      console.error(`Autopilot report not sent: more than ${MAX_REPORTS_PER_HOUR} reports in the last hour. Check the mailbox for a loop.`);
+      try {
+        await getRepository().insertAuditLog({
+          actorId: null,
+          action: "AUTOPILOT_REPORTS_PAUSED",
+          entityType: "system",
+          entityId: null,
+          details: { limitPerHour: MAX_REPORTS_PER_HOUR, subject: renderAutopilotSubject(data) },
+        });
+      } catch {
+        // The log entry is a courtesy; the pause itself already happened.
+      }
+      return;
+    }
     await deliverEmail(resend, {
       to: [...to],
       subject: renderAutopilotSubject(data),
       html: renderAutopilotHtml(data),
       text: renderAutopilotText(data),
+      headers: { [AUTOPILOT_REPORT_HEADER]: "1", "Auto-Submitted": "auto-generated" },
     });
   } catch (err) {
     console.error("Failed to send autopilot report email:", err instanceof Error ? err.message : err);

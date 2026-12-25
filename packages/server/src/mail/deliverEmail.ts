@@ -13,6 +13,8 @@ export interface OutgoingEmail {
   subject: string;
   html: string;
   text: string;
+  /** Extra message headers (for example the marker that lets the autopilot recognise its own reports). */
+  headers?: Record<string, string>;
 }
 
 async function recordFailure(subject: string, to: string[], error: string): Promise<void> {
@@ -49,6 +51,7 @@ export async function deliverEmail(resend: Resend, email: OutgoingEmail): Promis
       subject: email.subject,
       html: email.html,
       text: email.text,
+      ...(email.headers ? { headers: email.headers } : {}),
     });
     if (result?.error) await recordFailure(email.subject, to, result.error.message);
   } catch (err) {

@@ -4,6 +4,7 @@ import { getAutopilotMode, getEnabledSince } from "./settings";
 import { isFeatureEnabled } from "../domain/featureFlags";
 import { describeMailboxError } from "./imapError";
 import { getRepository } from "../db";
+import { getReportsPausedAt } from "./reportGuard";
 
 const POLL_INTERVAL_MS = 2 * 60 * 1000;
 
@@ -12,13 +13,16 @@ export interface PollStatus {
   lastPollAt: string | null;
   lastError: string | null;
   lastHandledCount: number;
+  /** When the hourly cap last stopped report emails, or null. */
+  reportsPausedAt: string | null;
 }
 
-const status: PollStatus = { mailboxConfigured: false, lastPollAt: null, lastError: null, lastHandledCount: 0 };
+const status: PollStatus = { mailboxConfigured: false, lastPollAt: null, lastError: null, lastHandledCount: 0, reportsPausedAt: null };
 let running = false;
 
 export function getPollStatus(): PollStatus {
   status.mailboxConfigured = imapConfigFromEnv() !== null;
+  status.reportsPausedAt = getReportsPausedAt();
   return { ...status };
 }
 

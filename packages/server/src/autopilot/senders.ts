@@ -27,3 +27,26 @@ export function passesAuthentication(authResults: string | string[] | null | und
   if (!header) return false;
   return /\bdmarc=pass\b/i.test(header);
 }
+
+/** The addresses this server itself reads from or sends from. Mail from these must never be answered. */
+export function ownMailboxAddresses(env: NodeJS.ProcessEnv = process.env): string[] {
+  const found = new Set<string>();
+  const add = (value: string | undefined) => {
+    const match = value?.match(/[^\s<>"',;]+@[^\s<>"',;]+/);
+    if (match) found.add(match[0].toLowerCase());
+  };
+  add(env.AUTOPILOT_IMAP_USER);
+  add(env.EMAIL_FROM_ADDRESS);
+  for (const extra of (env.AUTOPILOT_OWN_ADDRESSES ?? "").split(/[,;\s]+/)) add(extra);
+  return [...found];
+}
+
+/**
+ * Whether the sender may get a copy of the report. Never for mail that came
+ * through a mailing list or Google group (which relabels the sender as the group
+ * address, so the copy would land back in the mailbox), nor for our own addresses.
+ */
+export function shouldCopySender(message: { from: string | null; viaMailingList?: boolean }, own: string[] = ownMailboxAddresses()): boolean {
+  if (!message.from || message.viaMailingList) return false;
+  return !own.includes(message.from.trim().toLowerCase());
+}

@@ -2,6 +2,17 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-25 - Autopilot no longer answers its own reports (T49)
+
+On 12/25 the autopilot emailed itself in a loop: 64 "Could not use this email" notices to Cale and Darren between 5:04 and 7:18 AM, one every poll (2 minutes), until the mail was cleared.
+
+- Cause: the 5:00 AM FieldSheer feed arrives through the inventory@ Google group, which relabels the sender as inventory@delutti.com. The autopilot's report for that run was copied to the sender (the group), landed back in its own mailbox from an approved sender with no attachment, was rejected, and the rejection report was copied to the group again, and so on. inventory@ had just been approved as a FieldSheer sender, so it was the first morning this could happen.
+- Fix 1 (the cure): autopilot ignores its own reports. Every report now carries an `X-Autopilot-Report` header, and any email with that header, or a subject starting "Autopilot:" (also after "Re:" or "Fwd:"), is ignored before the sender check. Automatic replies (`Auto-Submitted: auto-replied`) are ignored too.
+- Fix 2: the sender no longer gets a copy of a report when the mail came through a mailing list or Google group (it has a List-Id) or came from the mailbox's own addresses (`AUTOPILOT_IMAP_USER`, `EMAIL_FROM_ADDRESS`, optional `AUTOPILOT_OWN_ADDRESSES`). Admins still get every report.
+- Fix 3 (safety net): no more than 12 report emails go out in any rolling hour. Past that they are held back, an AUTOPILOT_REPORTS_PAUSED entry is written to the Activity Log, and the Autopilot page shows a red notice until the hour clears.
+- New `autopilot/reportGuard.ts` (pure helpers, no database import), `loopGuard.test.ts`, and a "report loop" block in `processMessage.integration.test.ts`; the six loop tests fail on the old code and pass now. Full build and 300 server tests pass.
+- Left as is: inventory@delutti.com is still an approved sender (FieldSheer needs it because of the group relabelling). Later: approve FieldSheer by its real sender (noreply@fieldsheer.com, from the X-Original-Sender header) before autopilot is ever allowed to push to Miva, and drop the group from the other vendors' lists.
+
 ## 2026-12-22 - Non-dropship products report (T47)
 
 Cale wants to review the stock status of every Miva product the hub does not manage (not flagged dropship), the way dropship products are reviewed, with no vendor file involved.

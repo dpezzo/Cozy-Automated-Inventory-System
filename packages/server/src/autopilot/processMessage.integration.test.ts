@@ -174,6 +174,59 @@ describe("processInboundMessage (Stage 1, review only)", () => {
   });
 });
 
+describe("the report loop of 2026-12-25 (reports came back through the group address and were answered with more reports)", () => {
+  const GROUP = "inventory@delutti.com";
+  const NO_FILE: InboundMessage["attachments"] = [];
+
+  beforeAll(async () => {
+    await setVendorAutopilot("olliix", { enabled: true, approvedSenders: `cale@delutti.com, ${GROUP}` });
+  });
+
+  it("ignores an autopilot report that comes back from an approved sender, and answers nothing", async () => {
+    const outcome = await processInboundMessage(email({ from: GROUP, subject: "Autopilot: Could not use this email", attachments: NO_FILE }), deps);
+    expect(outcome).toBe("IGNORED");
+    expect(reports).toEqual([]);
+    expect(pulls).toBe(0);
+  });
+
+  it("recognises its own report by the header even if the subject is different", async () => {
+    const outcome = await processInboundMessage(email({ from: GROUP, subject: "hello", attachments: NO_FILE, isAutopilotReport: true }), deps);
+    expect(outcome).toBe("IGNORED");
+    expect(reports).toEqual([]);
+  });
+
+  it("ignores a forwarded report and an automatic reply without answering", async () => {
+    const forwarded = await processInboundMessage(email({ subject: "Fwd: Autopilot: Reviewed, nothing pushed (Olliix)", attachments: NO_FILE }), deps);
+    const autoReply = await processInboundMessage(email({ subject: "Out of office", attachments: NO_FILE, autoReplied: true }), deps);
+    expect([forwarded, autoReply]).toEqual(["IGNORED", "IGNORED"]);
+    expect(reports).toEqual([]);
+  });
+
+  it("still reports on a file that came through the group, but does not copy the group back", async () => {
+    const outcome = await processInboundMessage(email({ from: GROUP, viaMailingList: true }), deps);
+    expect(["REVIEWED", "HELD", "DUPLICATE"]).toContain(outcome);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]!.copySender).toBe(false);
+  });
+
+  it("never copies our own mailbox address, even when the mail did not come through a list", async () => {
+    process.env.AUTOPILOT_IMAP_USER = GROUP;
+    try {
+      const outcome = await processInboundMessage(email({ from: GROUP, subject: "no file here", attachments: NO_FILE }), deps);
+      expect(outcome).toBe("REJECTED");
+      expect(reports[0]!.copySender).toBe(false);
+    } finally {
+      delete process.env.AUTOPILOT_IMAP_USER;
+    }
+  });
+
+  it("still copies an ordinary sender", async () => {
+    const outcome = await processInboundMessage(email({ from: "cale@delutti.com", subject: "forgot the file", attachments: NO_FILE }), deps);
+    expect(outcome).toBe("REJECTED");
+    expect(reports[0]!.copySender).toBe(true);
+  });
+});
+
 describe("autopilot_messages", () => {
   it("lists newest first and refuses a repeated Message-ID", async () => {
     const first = await repo.insertAutopilotMessage({ messageId: "<dup@test>", sender: "a@b.com", subject: "s", outcome: "IGNORED" });

@@ -129,6 +129,11 @@ export default function AutopilotPage() {
               Mailbox: {settings.poller.mailboxConfigured ? "connected settings found" : "not set up on this server (AUTOPILOT_IMAP_USER / AUTOPILOT_IMAP_PASSWORD missing)"}.{" "}
               {settings.poller.lastPollAt ? `Last check: ${formatEastern(settings.poller.lastPollAt)}${settings.poller.lastError ? `, with an error: ${settings.poller.lastError}` : ""}.` : "Not checked yet since the server started."}
             </p>
+            {settings.poller.reportsPausedAt && (
+              <p role="alert" style={{ fontSize: 13, color: "var(--red, #c0392b)" }}>
+                Report emails are paused: more than 12 went out in one hour (since {formatEastern(settings.poller.reportsPausedAt)}). That usually means a mail loop. Check the mailbox; reports start again on their own once the hour clears.
+              </p>
+            )}
             {saved && <p style={{ fontSize: 13, color: "var(--green)" }}>{saved}</p>}
           </div>
 

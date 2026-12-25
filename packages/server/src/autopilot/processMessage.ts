@@ -9,13 +9,14 @@ import { ValidationError } from "../errors";
 import { countCarriedRows, evaluateBrake, type BrakeResult } from "./brake";
 import type { InboundMessage } from "./inbox";
 import { sendAutopilotReport, type AutopilotReportData } from "./report";
+import { isAutopilotReportSubject } from "./reportGuard";
 import {
   getAllEnabledSenders,
   getBrakeLimits,
   getVendorApprovedSenders,
   isVendorAutopilotEnabled,
 } from "./settings";
-import { isSenderApproved, passesAuthentication } from "./senders";
+import { isSenderApproved, passesAuthentication, shouldCopySender } from "./senders";
 
 const SERVICE_USER_EMAIL = "autopilot@service.invalid";
 const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
@@ -175,7 +176,7 @@ export async function processInboundMessage(message: InboundMessage, deps: Proce
     entityId: null,
     details: { outcome: final.outcome, sender: message.from, subject: message.subject, vendorKey: final.vendorKey, runId: final.runId },
   });
-  if (final.report) await deps.report(final.report);
+  if (final.report) await deps.report({ ...final.report, copySender: shouldCopySender(message) });
   return final.outcome;
 }
 
@@ -202,6 +203,15 @@ function rejected(message: InboundMessage, notes: string[], details: Record<stri
 
 async function decide(message: InboundMessage, deps: ProcessDeps): Promise<FinalOutcome> {
   const repo = getRepository();
+
+  // Gate 0: never read the autopilot's own reports, or automatic replies. Our reports go to a group address that is
+  // also an approved sender, so without this a report is read as a file-less email and answered with another report, forever.
+  if (message.isAutopilotReport || isAutopilotReportSubject(message.subject)) {
+    return { outcome: "IGNORED", vendorKey: null, fileId: null, runId: null, details: { reason: "This is one of autopilot's own reports." }, report: null };
+  }
+  if (message.autoReplied) {
+    return { outcome: "IGNORED", vendorKey: null, fileId: null, runId: null, details: { reason: "This is an automatic reply." }, report: null };
+  }
 
   // Gate 1: stay silent for anyone not approved anywhere, so strangers learn nothing and get no reply.
   if (!isSenderApproved(message.from, await getAllEnabledSenders())) {

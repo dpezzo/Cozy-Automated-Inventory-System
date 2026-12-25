@@ -2,6 +2,7 @@ import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 import { createHash } from "node:crypto";
 import { fileHandledMessages, type FilingClient, type OutcomeLookup } from "./filing";
+import { AUTOPILOT_REPORT_HEADER } from "./reportGuard";
 
 export interface InboundAttachment {
   filename: string;
@@ -19,6 +20,26 @@ export interface InboundMessage {
   /** The Authentication-Results header added by our own mail server, if any. */
   authResults: string | null;
   attachments: InboundAttachment[];
+  /** Delivered through a mailing list or Google group (it has a List-Id). Such mail must never get an automatic reply. */
+  viaMailingList?: boolean;
+  /** An automatic reply such as an out-of-office or a bounce. */
+  autoReplied?: boolean;
+  /** Carries the header every autopilot report has, so it is our own mail coming back. */
+  isAutopilotReport?: boolean;
+}
+
+/** Reads the headers the autopilot needs to avoid answering mail that must not be answered. */
+export function messageFlagsFromHeaders(headers: { get(name: string): unknown }): Pick<InboundMessage, "viaMailingList" | "autoReplied" | "isAutopilotReport"> {
+  const text = (name: string): string => {
+    const value = headers.get(name);
+    return value === undefined || value === null ? "" : typeof value === "string" ? value : String(value);
+  };
+  const precedence = text("precedence").trim().toLowerCase();
+  return {
+    viaMailingList: text("list-id") !== "" || precedence === "list" || precedence === "bulk",
+    autoReplied: /^auto-replied/i.test(text("auto-submitted").trim()),
+    isAutopilotReport: headers.get(AUTOPILOT_REPORT_HEADER.toLowerCase()) !== undefined,
+  };
 }
 
 /**
@@ -121,6 +142,7 @@ export class ImapInboxSource implements InboxSource {
               date: parsed.date ?? received,
               authResults: authLine,
               attachments: parsed.attachments.map((a) => ({ filename: a.filename ?? "attachment", content: a.content })),
+              ...messageFlagsFromHeaders(parsed.headers),
             });
             handled++;
           }
