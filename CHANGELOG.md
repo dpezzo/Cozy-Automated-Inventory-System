@@ -2,6 +2,12 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-24 - Chatbot gets a name per store: Aspen (Alpine Dryers), Winnie (CozyWinters) (T30)
+
+- New defaults under Appearance: **Aspen** for Alpine Dryers and **Winnie** for CozyWinters, each with the tagline "<store> AI assistant" and a greeting that introduces the name and says it is an AI assistant. A look that was already saved for a target keeps its saved values until "Reset to default" is used.
+- Alpine's locked behavior rules now start with the bot's name and an AI line: it says plainly that it is Aspen, an AI assistant, if asked who or what it is; never claims to be human, to work in the office or warehouse, or to have a personal history or product experience; uses the name only in a greeting. A test checks the line reaches the prompt.
+- CozyWinters has no behavior rules yet (it cannot be switched on), so Winnie's matching AI line must be added when the Cozy rules are written.
+
 ## 2026-12-24 - Chatbot: shoppers can optionally give their first name (T30)
 
 - The chat window has a small optional **Your name** box. If a shopper types a first name, it is saved with the chat and shows in the Chats list (above the visitor code) and in the transcript window ("says their name is ..."). It is display only: the browser reports it and nobody checks it, so it is never used to look up orders or accounts.

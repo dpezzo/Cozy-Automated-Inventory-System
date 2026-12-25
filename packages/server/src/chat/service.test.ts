@@ -46,6 +46,8 @@ describe("chat service", () => {
     const result = await service.handle("alpine-dev", ask);
     expect(result.status).toBe(200);
     expect(systems[0]).toContain("friendly product assistant for ALPINE DRYERS");
+    expect(systems[0]).toContain("Your name is Aspen, and you are an AI assistant, not a person");
+    expect(systems[0]).toContain("Never claim to be human");
     expect(systems[0]).toContain("800-964-3095");
     expect(systems[0]).toContain("### PRO 6-Pair");
     expect(saved).toHaveLength(1);

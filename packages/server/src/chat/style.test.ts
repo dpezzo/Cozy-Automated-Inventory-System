@@ -82,7 +82,7 @@ describe("the look is saved per target", () => {
   it("starts from each store's default and says it is not customized", async () => {
     const alpine = await request(adminApp()).get("/api/chat-admin/alpine-dev/style");
     expect(alpine.body.customized).toBe(false);
-    expect(alpine.body.style.assistantName).toBe("Alpine Dryers Assistant");
+    expect(alpine.body.style.assistantName).toBe("Aspen");
     const cozy = await request(adminApp()).get("/api/chat-admin/cozy-live/style");
     expect(cozy.body.style.primaryColor).toBe("#9d1c20");
   });
@@ -143,7 +143,7 @@ describe("the look is saved per target", () => {
     const res = await request(adminApp()).post("/api/chat-admin/alpine-dev/style/reset").send({});
     expect(res.status).toBe(200);
     expect((await request(adminApp()).get("/api/chat-admin/alpine-dev/style")).body.customized).toBe(false);
-    expect((await getStyle("alpine-dev")).assistantName).toBe("Alpine Dryers Assistant");
+    expect((await getStyle("alpine-dev")).assistantName).toBe("Aspen");
   });
 
   it("falls back to the default when a saved value is no longer valid", async () => {
