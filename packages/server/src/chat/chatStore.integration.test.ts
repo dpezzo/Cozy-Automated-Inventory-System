@@ -122,3 +122,20 @@ describe("chat location (SQLite)", () => {
     expect(b).toMatchObject({ country: null, region: null, city: null });
   });
 });
+
+describe("visitor name (SQLite)", () => {
+  it("saves a name typed at the start, adds one typed later, and leaves it empty when never given", async () => {
+    const early = "44444444-4444-4444-8444-444444444444";
+    const late = "55555555-5555-4555-8555-555555555555";
+    const none = "66666666-6666-4666-8666-666666666666";
+    await store.recordExchange(exchange({ conversationId: early, visitorName: "Dana" }));
+    await store.recordExchange(exchange({ conversationId: late }));
+    await store.recordExchange(exchange({ conversationId: late, visitorName: "Sam" }));
+    await store.recordExchange(exchange({ conversationId: none }));
+    const name = (id: string) => (raw().prepare("SELECT visitor_name AS n FROM chat_conversations WHERE id = ?").get(id) as { n: string | null }).n;
+    expect(name(early)).toBe("Dana");
+    expect(name(late)).toBe("Sam");
+    expect(name(none)).toBeNull();
+  });
+});
+

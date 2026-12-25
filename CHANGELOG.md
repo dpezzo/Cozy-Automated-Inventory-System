@@ -2,6 +2,15 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-24 - Chatbot: shoppers can optionally give their first name (T30)
+
+- The chat window has a small optional **Your name** box. If a shopper types a first name, it is saved with the chat and shows in the Chats list (above the visitor code) and in the transcript window ("says their name is ..."). It is display only: the browser reports it and nobody checks it, so it is never used to look up orders or accounts.
+- The notice under the chat now says "AI answers can be wrong. Chats, and your name if you enter it, are saved N days." (it wraps instead of cutting off). The name is deleted with its chat by the 14 day test / 90 day live purge or the "Delete this chat" button.
+- The name is trimmed to 30 characters of letters, spaces, hyphens, apostrophes and periods; markup, digits and symbols are removed. It is not sent to the AI model unless the shopper types it in a message. The name persists across pages with the rest of the chat (this tab only).
+- New migration `0025_chat_visitor_name.sql` (Postgres and SQLite): one new empty column on `chat_conversations`. Additive only.
+- Decided against reading the customer's name from checkout: both live stores have Miva's page cache on (a checkout URL answered "miss" then "hit"), so printing a customer's name into a template could show it to the next visitor.
+- Privacy policy (Termageddon, T43) needs a line that an optional first name can be saved with chats.
+
 ## 2026-12-24 - Chatbot Chats list shows the page and where each chat came from (T30)
 
 - The Chats list has two new columns. **Page** is the page the visitor was on (a link to it). **Location** is where the chat came from, shown as region and country, with a short visitor code under it so repeat visitors can be spotted. The chat transcript window shows the full location (city, region, country) and the visitor code too.

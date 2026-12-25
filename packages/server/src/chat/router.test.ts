@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import express from "express";
 import request from "supertest";
-import { clientIp, createChatRouter, withCountryHint } from "./router";
+import { cleanVisitorName, clientIp, createChatRouter, withCountryHint } from "./router";
 import type { ChatService } from "./service";
 
 function makeApp(service: ChatService) {
@@ -209,5 +209,28 @@ describe("country reported by the visitor's browser", () => {
     app.use("/api/chat", createChatRouter(service, "salt"));
     await request(app).post("/api/chat").set("Origin", "https://dev.alpinedryers.com").send({ ...goodBody, country: "CA" });
     expect(calls[0]?.input.meta?.location).toEqual({ country: "CA", region: null, city: null });
+  });
+});
+
+describe("the optional first name", () => {
+  it("keeps real names, trims and tidies them, and caps the length", () => {
+    expect(cleanVisitorName("  Dana ")).toBe("Dana");
+    expect(cleanVisitorName("Mary   Ann")).toBe("Mary Ann");
+    expect(cleanVisitorName("Jos\u00e9")).toBe("Jos\u00e9");
+    expect(cleanVisitorName("O'Brien-Smith Jr.")).toBe("O'Brien-Smith Jr.");
+    expect(cleanVisitorName("a".repeat(80))?.length).toBe(30);
+  });
+  it("drops markup, digits, symbols and anything that is not a name", () => {
+    expect(cleanVisitorName("<script>alert(1)</script>")).toBe("scriptalertscript");
+    expect(cleanVisitorName("Dana 555-1234 @home")).toBe("Dana - home"); // digits and symbols go; this is display-only text
+    for (const bad of ["", "   ", "1234", "!!!", "---", 7, null, undefined, { a: 1 }]) expect(cleanVisitorName(bad)).toBeNull();
+  });
+  it("reaches the saved chat through the public route, cleaned", async () => {
+    const { service, calls } = recordingService();
+    const app = express();
+    app.use(express.json());
+    app.use("/api/chat", createChatRouter(service, "salt"));
+    await request(app).post("/api/chat").set("Origin", "https://dev.alpinedryers.com").send({ ...goodBody, visitorName: "  Dana<b> " });
+    expect(calls[0]?.input.meta?.visitorName).toBe("Danab");
   });
 });

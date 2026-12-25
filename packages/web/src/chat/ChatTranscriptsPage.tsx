@@ -51,6 +51,7 @@ function ConversationModal({ id, onClose, onChanged }: { id: string; onClose: ()
               {targetLabel(target)} · started {formatEastern(data.conversation.startedAt)} · {data.conversation.messageCount} messages · {usd(data.conversation.costUsd)}
               {pagePath(data.conversation.pageUrl) ? ` · page ${pagePath(data.conversation.pageUrl)}` : ""}
               {locationLabel(data.conversation) ? ` · from ${locationLabel(data.conversation)}` : ""}
+              {data.conversation.visitorName ? ` · says their name is ${data.conversation.visitorName}` : ""}
               {data.conversation.visitor ? ` · visitor ${data.conversation.visitor}` : ""}
               {data.conversation.endedInContact ? " · sent to the contact form" : ""}
             </p>
@@ -210,7 +211,13 @@ export default function ChatTranscriptsPage() {
                     </td>
                     <td title={locationLabel(r) ?? undefined}>
                       {locationLabel(r, "short") ?? <span style={{ color: "var(--muted)" }}>Unknown</span>}
-                      {r.visitor && <div style={{ color: "var(--muted)", fontSize: 11 }}>visitor {r.visitor}</div>}
+                      {(r.visitorName || r.visitor) && (
+                        <div style={{ color: "var(--muted)", fontSize: 11 }}>
+                          {r.visitorName ? <strong style={{ color: "var(--text)" }}>{r.visitorName}</strong> : null}
+                          {r.visitorName && r.visitor ? " · " : ""}
+                          {r.visitor ? `visitor ${r.visitor}` : ""}
+                        </div>
+                      )}
                     </td>
                     <td>{r.messageCount}</td>
                     <td>{usd(r.costUsd)}</td>

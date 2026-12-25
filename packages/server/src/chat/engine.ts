@@ -22,6 +22,8 @@ export interface ChatMeta {
   visitorHash: string;
   /** Country, region and city from the visitor's IP, when the lookup is set up. Never the IP itself. */
   location?: { country: string | null; region: string | null; city: string | null } | null;
+  /** The first name the shopper chose to type into the chat window. Display only; never used to look anything up. */
+  visitorName?: string | null;
 }
 
 export interface ChatRecord {

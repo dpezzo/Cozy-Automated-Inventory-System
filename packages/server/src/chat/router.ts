@@ -71,6 +71,19 @@ export function withCountryHint(
   return found;
 }
 
+/** A first name typed by the shopper, made safe to store and show: letters, spaces, hyphens, apostrophes and periods only, up to 30 characters. Null when empty or not a name. */
+export function cleanVisitorName(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const name = raw
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}\s'.-]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 30)
+    .trim();
+  return /\p{L}/u.test(name) ? name : null;
+}
+
 function safeLocation(extras: ChatRouterExtras, ip: string | undefined) {
   try {
     return extras.lookupLocation?.(ip) ?? null;
@@ -226,14 +239,14 @@ export function createChatRouter(
       return;
     }
     try {
-      const body = (req.body ?? {}) as { messages?: unknown; conversationId?: unknown; pageUrl?: unknown; country?: unknown };
+      const body = (req.body ?? {}) as { messages?: unknown; conversationId?: unknown; pageUrl?: unknown; country?: unknown; visitorName?: unknown };
       const conversationId = typeof body.conversationId === "string" && UUID.test(body.conversationId) ? body.conversationId : randomUUID();
       const ip = clientIp(req);
       const visitorHash = hashVisitor(ip ?? "unknown", visitorSalt);
       const result = await service.handle(target, {
         messages: body.messages,
         visitorKey: `${target}:${visitorHash}`,
-        meta: { conversationId, origin, pageUrl: cleanPageUrl(body.pageUrl, origin), visitorHash, location: withCountryHint(safeLocation(extras, ip), body.country) },
+        meta: { conversationId, origin, pageUrl: cleanPageUrl(body.pageUrl, origin), visitorHash, location: withCountryHint(safeLocation(extras, ip), body.country), visitorName: cleanVisitorName(body.visitorName) },
       });
       res.status(result.status).json({ ...result.body, conversationId });
     } catch {

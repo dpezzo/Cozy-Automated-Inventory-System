@@ -130,7 +130,11 @@
     "@keyframes sbot-bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}}",
     ".sbot__error{border:1px solid #b91c1c;background:#fef2f2;color:#7f1d1d;border-radius:8px;padding:.5rem .7rem;font-size:13px}",
     ".sbot__error a{color:#7f1d1d}",
-    ".sbot__notice{font-size:11px;padding:.35rem .75rem 0;opacity:.8;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+    ".sbot__notice{font-size:11px;padding:.35rem .75rem 0;opacity:.8;margin:0}",
+    ".sbot__who{display:flex;align-items:center;gap:.5rem;padding:.4rem .75rem 0;font-size:12px}",
+    ".sbot__who label{white-space:nowrap;opacity:.85}",
+    ".sbot__who input{flex:1;min-width:0;border:1px solid rgba(0,0,0,.35);border-radius:999px;padding:.25rem .7rem;background:#fff;color:#1a1a1a;font-size:12px}",
+    ".sbot .sbot__who input:focus-visible{outline:2px solid var(--sb-accent);outline-offset:1px;border-color:var(--sb-accent)}",
     ".sbot__form{display:flex;gap:.5rem;padding:.6rem .75rem .75rem;flex-shrink:0}",
     ".sbot__input{flex:1;min-width:0;border:1px solid rgba(0,0,0,.35);border-radius:999px;padding:.5rem .9rem;background:#fff;color:#1a1a1a}",
     ".sbot__send{width:40px;height:40px;border-radius:50%;border:0;background:var(--sb-accent);color:var(--sb-accent-text);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}",
@@ -274,7 +278,7 @@
       try {
         var real = messages.filter(function (m) { return !m.greeting; }).slice(-KEEP_MESSAGES);
         if (!real.length && !open) { st.removeItem(STORE_KEY); return; }
-        st.setItem(STORE_KEY, JSON.stringify({ v: 1, ts: Date.now(), open: open, replyCount: replyCount, conversationId: conversationId, draft: input ? input.value.slice(0, INPUT_MAX) : "", messages: real }));
+        st.setItem(STORE_KEY, JSON.stringify({ v: 1, ts: Date.now(), open: open, replyCount: replyCount, conversationId: conversationId, draft: input ? input.value.slice(0, INPUT_MAX) : "", name: nameInput ? nameInput.value.slice(0, 30) : "", messages: real }));
       } catch (e) { /* storage full or blocked: the chat still works, it just will not survive a page change */ }
     }
     function restore() {
@@ -305,6 +309,7 @@
       replyCount = typeof data.replyCount === "number" ? data.replyCount : 0;
       conversationId = typeof data.conversationId === "string" ? data.conversationId : null;
       input.value = draft;
+      if (typeof data.name === "string") nameInput.value = data.name.slice(0, 30);
       instantScroll = true;
       restoring = false;
       return !!data.open;
@@ -332,8 +337,12 @@
 
     var log = el("div", "sbot__log", { role: "log", "aria-live": "polite", "aria-relevant": "additions", tabindex: "0", "aria-label": "Conversation" });
     var status = el("div", "sbot__sr", { role: "status" });
-    var noticeText = "AI answers can be wrong. " + (days > 0 ? "Chats are saved " + days + " days." : "Chats are saved.");
+    var noticeText = "AI answers can be wrong. Chats, and your name if you enter it, are saved" + (days > 0 ? " " + days + " days." : ".");
     var notice = text(el("p", "sbot__notice"), noticeText);
+
+    var who = el("div", "sbot__who");
+    var nameInput = el("input", "", { id: "sbot-name", type: "text", maxlength: "30", autocomplete: "given-name", placeholder: "First name" });
+    who.append(text(el("label", "", { for: "sbot-name" }), "Your name (optional)"), nameInput);
 
     var form = el("form", "sbot__form", { novalidate: "" });
     var label = text(el("label", "sbot__sr", { for: "sbot-input" }), "Your message");
@@ -341,7 +350,7 @@
     var sendBtn = el("button", "sbot__send", { type: "submit", "aria-label": "Send message" });
     sendBtn.appendChild(icon("send", 17));
     form.append(label, input, sendBtn);
-    panel.append(head, log, status, notice, form);
+    panel.append(head, log, status, notice, who, form);
     root.appendChild(panel);
 
     var launcher = el("button", "sbot__launcher", { type: "button", "aria-controls": "sbot-panel", "aria-expanded": "false" });
@@ -486,6 +495,8 @@
       var out = { messages: real.map(function (m) { return { role: m.role, content: String(m.content).slice(0, SERVER_CONTENT_MAX) }; }), pageUrl: location.href };
       if (conversationId) out.conversationId = conversationId;
       if (country) out.country = country;
+      var who = nameInput.value.trim().slice(0, 30);
+      if (who) out.visitorName = who;
       return out;
     }
 

@@ -109,6 +109,8 @@ export interface ConversationSummary {
   city: string | null;
   /** Short code for the visitor, so repeat visitors can be spotted. */
   visitor: string | null;
+  /** First name the shopper typed into the chat window; not checked, display only. */
+  visitorName: string | null;
   model: string | null;
   messageCount: number;
   costUsd: number;
