@@ -92,6 +92,10 @@ export interface Overview {
   enabled: boolean;
   retentionDays: number;
   monthlyCapUsd: number;
+  /** Extra dollars past the cap before the bots stop. */
+  capBufferUsd: number;
+  /** Who is emailed when spending reaches the cap and the hard stop. */
+  alertEmails: string[];
   spendThisMonthUsd: number;
   last30Days: TargetStats;
   topQuestions: { question: string; count: number }[];
@@ -111,6 +115,8 @@ export interface ConversationSummary {
   visitor: string | null;
   /** First name the shopper typed into the chat window; not checked, display only. */
   visitorName: string | null;
+  /** The visitor's IP address; null for chats saved before it was kept. */
+  ip: string | null;
   model: string | null;
   messageCount: number;
   costUsd: number;
@@ -270,7 +276,8 @@ export const chatApi = {
     call<ImportReplitResult>(`${t(target)}/content/import-replit`, send("POST", { knowledge })),
   saveSettings: (target: ChatTarget, body: { enabled?: boolean; retentionDays?: number; confirmTarget: string }) =>
     call<{ enabled: boolean; retentionDays: number; changes: string[] }>(`${t(target)}/settings`, send("PUT", body)),
-  saveMonthlyCap: (usd: number, confirm: string) => call<{ monthlyCapUsd: number }>("/monthly-cap", send("PUT", { usd, confirm })),
+  saveMonthlyCap: (usd: number, confirm: string, bufferUsd?: number, alertEmails?: string[]) =>
+    call<{ monthlyCapUsd: number; capBufferUsd: number; alertEmails: string[] }>("/monthly-cap", send("PUT", { usd, confirm, bufferUsd, alertEmails })),
   style: (target: ChatTarget) => call<StyleResponse>(`${t(target)}/style`),
   saveStyle: (target: ChatTarget, style: ChatStyle, confirmTarget?: string) =>
     call<{ style: ChatStyle }>(`${t(target)}/style`, send("PUT", { style, confirmTarget })),

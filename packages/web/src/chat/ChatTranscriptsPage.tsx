@@ -53,6 +53,7 @@ function ConversationModal({ id, onClose, onChanged }: { id: string; onClose: ()
               {locationLabel(data.conversation) ? ` · from ${locationLabel(data.conversation)}` : ""}
               {data.conversation.visitorName ? ` · says their name is ${data.conversation.visitorName}` : ""}
               {data.conversation.visitor ? ` · visitor ${data.conversation.visitor}` : ""}
+              {data.conversation.ip ? ` · IP ${data.conversation.ip}` : ""}
               {data.conversation.endedInContact ? " · sent to the contact form" : ""}
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -211,11 +212,12 @@ export default function ChatTranscriptsPage() {
                     </td>
                     <td title={locationLabel(r) ?? undefined}>
                       {locationLabel(r, "short") ?? <span style={{ color: "var(--muted)" }}>Unknown</span>}
-                      {(r.visitorName || r.visitor) && (
+                      {(r.visitorName || r.visitor || r.ip) && (
                         <div style={{ color: "var(--muted)", fontSize: 11 }}>
                           {r.visitorName ? <strong style={{ color: "var(--text)" }}>{r.visitorName}</strong> : null}
                           {r.visitorName && r.visitor ? " · " : ""}
                           {r.visitor ? `visitor ${r.visitor}` : ""}
+                          {r.ip ? <div>IP {r.ip}</div> : null}
                         </div>
                       )}
                     </td>

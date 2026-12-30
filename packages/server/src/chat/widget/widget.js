@@ -135,6 +135,7 @@
     ".sbot__who label{white-space:nowrap;opacity:.85}",
     ".sbot__who input{flex:1;min-width:0;border:1px solid rgba(0,0,0,.35);border-radius:999px;padding:.25rem .7rem;background:#fff;color:#1a1a1a;font-size:12px}",
     ".sbot .sbot__who input:focus-visible{outline:2px solid var(--sb-accent);outline-offset:1px;border-color:var(--sb-accent)}",
+    ".sbot__trap{position:absolute;left:-9999px;top:auto;width:1px;height:1px;overflow:hidden;opacity:0}",
     ".sbot__form{display:flex;gap:.5rem;padding:.6rem .75rem .75rem;flex-shrink:0}",
     ".sbot__input{flex:1;min-width:0;border:1px solid rgba(0,0,0,.35);border-radius:999px;padding:.5rem .9rem;background:#fff;color:#1a1a1a}",
     ".sbot__send{width:40px;height:40px;border-radius:50%;border:0;background:var(--sb-accent);color:var(--sb-accent-text);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}",
@@ -345,6 +346,9 @@
     who.append(text(el("label", "", { for: "sbot-name" }), "Your name (optional)"), nameInput);
 
     var form = el("form", "sbot__form", { novalidate: "" });
+    // Hidden from people (off-screen, skipped by keyboard and screen readers, ignored by password managers). Only a script fills it in.
+    var trap = el("input", "sbot__trap", { type: "text", name: "sbot_trap_x", tabindex: "-1", autocomplete: "off", "aria-hidden": "true", "data-lpignore": "true", "data-1p-ignore": "true", "data-bwignore": "true" });
+    form.appendChild(trap);
     var label = text(el("label", "sbot__sr", { for: "sbot-input" }), "Your message");
     var input = el("input", "sbot__input", { id: "sbot-input", type: "text", placeholder: "Type your question...", maxlength: String(INPUT_MAX), autocomplete: "off" });
     var sendBtn = el("button", "sbot__send", { type: "submit", "aria-label": "Send message" });
@@ -497,6 +501,7 @@
       if (country) out.country = country;
       var who = nameInput.value.trim().slice(0, 30);
       if (who) out.visitorName = who;
+      if (trap.value) out.sbot_trap_x = trap.value;
       return out;
     }
 

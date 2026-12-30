@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import express from "express";
 import request from "supertest";
+import { AbuseGuard } from "./abuseGuard";
 import { cleanVisitorName, clientIp, createChatRouter, withCountryHint } from "./router";
 import type { ChatService } from "./service";
 
@@ -69,12 +70,13 @@ describe("public chat route", () => {
     expect(calls[1]?.input.meta?.pageUrl).toBeNull();
   });
 
-  it("does not keep the visitor's address, only a hash", async () => {
+  it("groups a visitor by a hash and hands the address over separately, to be saved with the chat", async () => {
     const { service, calls } = recordingService();
     await request(makeApp(service)).post("/api/chat").set("Origin", "https://alpinedryers.com").send(goodBody);
     const meta = calls[0]?.input.meta;
     expect(meta?.visitorHash).toMatch(/^[0-9a-f]{16}$/);
-    expect(JSON.stringify(calls[0])).not.toContain("127.0.0.1");
+    expect(meta?.ip).toContain("127.0.0.1");
+    expect(calls[0]?.input.visitorKey).not.toContain("127.0.0.1"); // the limiter key stays a hash
   });
 
   it("passes the engine's error status and message through, with the CORS header so the widget can read it", async () => {
@@ -232,5 +234,57 @@ describe("the optional first name", () => {
     app.use("/api/chat", createChatRouter(service, "salt"));
     await request(app).post("/api/chat").set("Origin", "https://dev.alpinedryers.com").send({ ...goodBody, visitorName: "  Dana<b> " });
     expect(calls[0]?.input.meta?.visitorName).toBe("Danab");
+  });
+});
+
+describe("public chat route: spam protection", () => {
+  const origin = "https://dev.alpinedryers.com";
+  const appWith = (service: ChatService, guard: AbuseGuard) => {
+    const app = express();
+    app.use(express.json());
+    app.use("/api/chat", createChatRouter(service, "salt", undefined, { abuseGuard: guard }));
+    return app;
+  };
+
+  it("refuses a request whose hidden field is filled in, then blocks that visitor, without calling the service", async () => {
+    const { service, calls } = recordingService();
+    const app = appWith(service, new AbuseGuard());
+    const bot = await request(app).post("/api/chat").set("Origin", origin).send({ ...goodBody, sbot_trap_x: "http://spam.example" });
+    expect(bot.status).toBe(400);
+    const next = await request(app).post("/api/chat").set("Origin", origin).send(goodBody);
+    expect(next.status).toBe(429);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("lets an empty hidden field through", async () => {
+    const { service, calls } = recordingService();
+    const res = await request(appWith(service, new AbuseGuard())).post("/api/chat").set("Origin", origin).send({ ...goodBody, sbot_trap_x: "" });
+    expect(res.status).toBe(200);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("applies the hourly limit before the AI is called", async () => {
+    const { service, calls } = recordingService();
+    const app = appWith(service, new AbuseGuard(2));
+    const statuses: number[] = [];
+    for (let i = 0; i < 3; i++) statuses.push((await request(app).post("/api/chat").set("Origin", origin).send(goodBody)).status);
+    expect(statuses).toEqual([200, 200, 429]);
+    expect(calls).toHaveLength(2);
+  });
+
+  it("blocks a visitor who keeps getting turned away for sending too fast", async () => {
+    const { service, calls } = recordingService(429, { error: "slow down" });
+    const app = appWith(service, new AbuseGuard());
+    for (let i = 0; i < 5; i++) await request(app).post("/api/chat").set("Origin", origin).send(goodBody);
+    expect(calls).toHaveLength(5);
+    const blocked = await request(app).post("/api/chat").set("Origin", origin).send(goodBody);
+    expect(blocked.status).toBe(429);
+    expect(calls).toHaveLength(5); // the sixth never reached the service
+  });
+
+  it("passes the visitor's IP address to be saved with the chat", async () => {
+    const { service, calls } = recordingService();
+    await request(appWith(service, new AbuseGuard())).post("/api/chat").set("Origin", origin).send(goodBody);
+    expect(calls[0]?.input.meta?.ip).toMatch(/\d/);
   });
 });

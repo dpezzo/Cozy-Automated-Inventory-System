@@ -46,3 +46,48 @@ export async function setMonthlyCapUsd(usd: number): Promise<number> {
   await getRepository().setAppSetting(MONTHLY_CAP_KEY, String(usd));
   return usd;
 }
+
+const CAP_BUFFER_KEY = "chat_cap_buffer_usd";
+const ALERT_EMAILS_KEY = "chat_alert_emails";
+
+/** Extra dollars past the monthly cap before the bot actually stops. The cap itself only sends an alert. */
+export const DEFAULT_CAP_BUFFER_USD = 10;
+/** Who is emailed when spending reaches the cap and again if it reaches the hard stop. Editable in the admin. */
+export const DEFAULT_ALERT_EMAILS = ["cale@delutti.com", "dpezzo@gmail.com"];
+const EMAIL_SHAPE = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/;
+
+export async function getCapBufferUsd(): Promise<number> {
+  const raw = await getRepository().getAppSetting(CAP_BUFFER_KEY);
+  const n = raw === null ? NaN : Number(raw);
+  return Number.isFinite(n) && n >= 0 ? n : DEFAULT_CAP_BUFFER_USD;
+}
+
+export async function setCapBufferUsd(usd: number): Promise<number> {
+  if (!Number.isFinite(usd) || usd < 0 || usd > 100000) throw new RangeError("The extra room must be zero or a positive dollar amount.");
+  await getRepository().setAppSetting(CAP_BUFFER_KEY, String(usd));
+  return usd;
+}
+
+export async function getAlertEmails(): Promise<string[]> {
+  const raw = await getRepository().getAppSetting(ALERT_EMAILS_KEY);
+  if (raw === null) return [...DEFAULT_ALERT_EMAILS];
+  try {
+    const list = JSON.parse(raw);
+    if (Array.isArray(list)) return list.filter((e): e is string => typeof e === "string" && EMAIL_SHAPE.test(e));
+  } catch {
+    // fall through to the default
+  }
+  return [...DEFAULT_ALERT_EMAILS];
+}
+
+export async function setAlertEmails(emails: unknown): Promise<string[]> {
+  const list = (Array.isArray(emails) ? emails : String(emails ?? "").split(/[\s,;]+/))
+    .map((e) => String(e).trim().toLowerCase())
+    .filter(Boolean);
+  const unique = [...new Set(list)];
+  if (unique.length === 0 || unique.length > 10) throw new RangeError("Give between 1 and 10 email addresses.");
+  const bad = unique.find((e) => !EMAIL_SHAPE.test(e));
+  if (bad) throw new RangeError(`"${bad}" is not an email address.`);
+  await getRepository().setAppSetting(ALERT_EMAILS_KEY, JSON.stringify(unique));
+  return unique;
+}

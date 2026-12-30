@@ -13,6 +13,7 @@ export interface ExchangeInput {
   visitorHash: string;
   location?: { country: string | null; region: string | null; city: string | null } | null;
   visitorName?: string | null;
+  ip?: string | null;
   model: string | null;
   userMessage: string;
   reply: string;
@@ -74,8 +75,8 @@ export class SqliteChatStore implements ChatStore {
     try {
       if (!existing) {
         this.db
-          .prepare("INSERT INTO chat_conversations (id, target, origin, page_url, visitor_hash, country, region, city, visitor_name, started_at, last_message_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-          .run(i.conversationId, i.target, i.origin, i.pageUrl, i.visitorHash, i.location?.country ?? null, i.location?.region ?? null, i.location?.city ?? null, i.visitorName ?? null, now, now);
+          .prepare("INSERT INTO chat_conversations (id, target, origin, page_url, visitor_hash, country, region, city, visitor_name, ip_address, started_at, last_message_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+          .run(i.conversationId, i.target, i.origin, i.pageUrl, i.visitorHash, i.location?.country ?? null, i.location?.region ?? null, i.location?.city ?? null, i.visitorName ?? null, i.ip ?? null, now, now);
       } else if (i.visitorName) {
         this.db.prepare("UPDATE chat_conversations SET visitor_name = ? WHERE id = ?").run(i.visitorName, i.conversationId);
       }
@@ -156,8 +157,8 @@ export class PostgresChatStore implements ChatStore {
         return; // never write into another target's conversation
       }
       if (!existing.rows[0]) {
-        await client.query("INSERT INTO chat_conversations (id, target, origin, page_url, visitor_hash, country, region, city, visitor_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)", [
-          i.conversationId, i.target, i.origin, i.pageUrl, i.visitorHash, i.location?.country ?? null, i.location?.region ?? null, i.location?.city ?? null, i.visitorName ?? null,
+        await client.query("INSERT INTO chat_conversations (id, target, origin, page_url, visitor_hash, country, region, city, visitor_name, ip_address) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [
+          i.conversationId, i.target, i.origin, i.pageUrl, i.visitorHash, i.location?.country ?? null, i.location?.region ?? null, i.location?.city ?? null, i.visitorName ?? null, i.ip ?? null,
         ]);
       } else if (i.visitorName) {
         await client.query("UPDATE chat_conversations SET visitor_name = $2 WHERE id = $1", [i.conversationId, i.visitorName]);

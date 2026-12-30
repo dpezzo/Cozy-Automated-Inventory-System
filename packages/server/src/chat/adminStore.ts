@@ -17,6 +17,8 @@ export interface ConversationSummary {
   visitor: string | null;
   /** First name the shopper chose to type into the chat window (not checked, display only). */
   visitorName: string | null;
+  /** The visitor's IP address (saved with the chat, deleted with it). Null for chats saved before 2026-12-30. */
+  ip: string | null;
   model: string | null;
   messageCount: number;
   costUsd: number;
@@ -122,6 +124,7 @@ export class SqliteChatAdminStore implements ChatAdminStore {
       city: (r.city as string | null) ?? null,
       visitor: r.visitor_hash ? String(r.visitor_hash).slice(0, 6) : null,
       visitorName: (r.visitor_name as string | null) ?? null,
+      ip: (r.ip_address as string | null) ?? null,
       model: (r.model as string | null) ?? null,
       messageCount: n(r.message_count),
       costUsd: n(r.cost_usd),
@@ -284,6 +287,7 @@ export class PostgresChatAdminStore implements ChatAdminStore {
       city: (r.city as string | null) ?? null,
       visitor: r.visitor_hash ? String(r.visitor_hash).slice(0, 6) : null,
       visitorName: (r.visitor_name as string | null) ?? null,
+      ip: (r.ip_address as string | null) ?? null,
       model: (r.model as string | null) ?? null,
       messageCount: n(r.message_count),
       costUsd: n(r.cost_usd),

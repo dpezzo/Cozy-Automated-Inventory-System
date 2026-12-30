@@ -1,3 +1,4 @@
+import { AbuseGuard } from "./abuseGuard";
 import { createHash, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { Router, type Request, type Response } from "express";
@@ -102,6 +103,8 @@ export interface ChatRouterExtras {
   /** The widget script served at /api/chat/widget.js. Null when the file could not be found. */
   widgetSource?: () => string | null;
   /** Country, region and city for a visitor's IP (never stored, only the result is). Null when unknown or not set up. */
+  /** Test hook: replaces the abuse guard (hourly limit, strikes, one-hour blocks). */
+  abuseGuard?: AbuseGuard;
   lookupLocation?: (ip: string | undefined) => { country: string | null; region: string | null; city: string | null } | null;
 }
 
@@ -114,6 +117,7 @@ export function createChatRouter(
 ): Router {
   const router = Router();
   const feedbackLimiter = new WindowLimiter(30, 60_000);
+  const guard = extras.abuseGuard ?? new AbuseGuard();
 
   // Small header images (the site's own mark, in white). Public and cacheable; only names in AVATARS exist.
   router.get("/avatar/:name.svg", (req: Request, res: Response) => {
@@ -239,15 +243,32 @@ export function createChatRouter(
       return;
     }
     try {
-      const body = (req.body ?? {}) as { messages?: unknown; conversationId?: unknown; pageUrl?: unknown; country?: unknown; visitorName?: unknown };
+      const body = (req.body ?? {}) as { messages?: unknown; conversationId?: unknown; pageUrl?: unknown; country?: unknown; visitorName?: unknown; sbot_trap_x?: unknown };
       const conversationId = typeof body.conversationId === "string" && UUID.test(body.conversationId) ? body.conversationId : randomUUID();
       const ip = clientIp(req);
       const visitorHash = hashVisitor(ip ?? "unknown", visitorSalt);
+      const guardKey = `${target}:${visitorHash}`;
+      if (guard.isBlocked(guardKey)) {
+        res.status(429).json({ error: MESSAGES.tooFast });
+        return;
+      }
+      // A hidden field no person can see or fill in: if it has text, a script sent this. Block it before any AI cost.
+      if (typeof body.sbot_trap_x === "string" && body.sbot_trap_x.trim() !== "") {
+        guard.block(guardKey);
+        res.status(400).json({ error: "Request not accepted." });
+        return;
+      }
+      if (!guard.allowHourly(guardKey)) {
+        guard.strike(guardKey);
+        res.status(429).json({ error: MESSAGES.tooFast });
+        return;
+      }
       const result = await service.handle(target, {
         messages: body.messages,
         visitorKey: `${target}:${visitorHash}`,
-        meta: { conversationId, origin, pageUrl: cleanPageUrl(body.pageUrl, origin), visitorHash, location: withCountryHint(safeLocation(extras, ip), body.country), visitorName: cleanVisitorName(body.visitorName) },
+        meta: { conversationId, origin, pageUrl: cleanPageUrl(body.pageUrl, origin), visitorHash, location: withCountryHint(safeLocation(extras, ip), body.country), visitorName: cleanVisitorName(body.visitorName), ip: ip ?? null },
       });
+      if (result.status === 429) guard.strike(guardKey);
       res.status(result.status).json({ ...result.body, conversationId });
     } catch {
       res.status(500).json({ error: MESSAGES.unavailable });

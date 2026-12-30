@@ -24,6 +24,8 @@ export interface ChatMeta {
   location?: { country: string | null; region: string | null; city: string | null } | null;
   /** The first name the shopper chose to type into the chat window. Display only; never used to look anything up. */
   visitorName?: string | null;
+  /** The visitor's IP address, saved with the chat so abuse can be traced. Deleted with the chat. */
+  ip?: string | null;
 }
 
 export interface ChatRecord {

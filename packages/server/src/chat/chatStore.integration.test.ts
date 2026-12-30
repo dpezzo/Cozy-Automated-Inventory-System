@@ -137,5 +137,16 @@ describe("visitor name (SQLite)", () => {
     expect(name(late)).toBe("Sam");
     expect(name(none)).toBeNull();
   });
+
+  it("saves the visitor's IP address once, with the chat, and reads it back in the admin list", async () => {
+    const withIp = "77777777-7777-4777-8777-777777777777";
+    const without = "88888888-8888-4888-8888-888888888888";
+    await store.recordExchange(exchange({ conversationId: withIp, ip: "203.0.113.9" }));
+    await store.recordExchange(exchange({ conversationId: withIp, ip: "198.51.100.1" })); // later messages never change it
+    await store.recordExchange(exchange({ conversationId: without }));
+    const ip = (id: string) => (raw().prepare("SELECT ip_address AS ip FROM chat_conversations WHERE id = ?").get(id) as { ip: string | null }).ip;
+    expect(ip(withIp)).toBe("203.0.113.9");
+    expect(ip(without)).toBeNull();
+  });
 });
 

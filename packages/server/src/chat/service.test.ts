@@ -1,9 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 
 // The service imports the settings module, which imports the hub database layer; these tests never touch a database.
-vi.mock("../db", () => ({ getRepository: () => ({ getAppSetting: async () => null, setAppSetting: async () => undefined }) }));
+const settings = new Map<string, string>();
+vi.mock("../db", () => ({ getRepository: () => ({ getAppSetting: async (k: string) => settings.get(k) ?? null, setAppSetting: async (k: string, v: string) => { settings.set(k, v); } }) }));
 
 import { createChatService } from "./service";
+import { DEFAULT_STYLES } from "./style";
 import type { ChatStore, ExchangeInput } from "./store";
 import type { ChatModel } from "./model";
 
@@ -68,10 +70,36 @@ describe("chat service", () => {
     expect((await cozy.handle("cozy-dev", ask)).status).toBe(503);
   });
 
-  it("stops answering once the monthly spend cap is reached", async () => {
-    const { store } = fakeStore(undefined, 25.01);
-    const service = createChatService({ store, model: fakeModel(), isEnabled: async () => true, monthlyCapUsd: async () => 25 });
-    expect((await service.handle("alpine-dev", ask)).status).toBe(503);
+  it("keeps answering at the monthly cap, emailing once, and stops only at the hard stop (cap plus extra room)", async () => {
+    settings.clear();
+    const alerts: { level: string; spendUsd: number }[] = [];
+    const sendCapAlert = async (i: { level: string; spendUsd: number }) => { alerts.push(i); };
+    const base = { model: fakeModel(), isEnabled: async () => true, monthlyCapUsd: async () => 25, capBufferUsd: async () => 10, sendCapAlert };
+    const atCap = createChatService({ store: fakeStore(undefined, 25.01).store, ...base });
+    expect((await atCap.handle("alpine-dev", ask)).status).toBe(200);
+    expect((await atCap.handle("alpine-dev", ask)).status).toBe(200);
+    expect(alerts.map((a) => a.level)).toEqual(["cap"]); // one email for the cap, not one per chat
+    const atStop = createChatService({ store: fakeStore(undefined, 35).store, ...base });
+    expect((await atStop.handle("alpine-dev", ask)).status).toBe(503);
+    expect((await atStop.handle("alpine-dev", ask)).status).toBe(503);
+    expect(alerts.map((a) => a.level)).toEqual(["cap", "hard"]);
+    const underCap = createChatService({ store: fakeStore(undefined, 5).store, ...base });
+    settings.clear();
+    alerts.length = 0;
+    expect((await underCap.handle("alpine-dev", ask)).status).toBe(200);
+    expect(alerts).toHaveLength(0);
+  });
+
+  it("fills the bot's name into the locked rules from the Appearance name", async () => {
+    settings.clear();
+    settings.set("chat_style:alpine-dev", JSON.stringify({ ...DEFAULT_STYLES.alpine, assistantName: "Zed" }));
+    const { store } = fakeStore();
+    const systems: string[] = [];
+    const service = createChatService({ store, model: fakeModel(systems), isEnabled: async () => true, monthlyCapUsd: async () => 25 });
+    await service.handle("alpine-dev", ask);
+    expect(systems[0]).not.toContain("{{assistant_name}}");
+    expect(systems[0]).toContain("Your name is Zed, and you are an AI assistant, not a person");
+    settings.clear();
   });
 
   it("reuses the built prompt until the published content changes", async () => {
@@ -110,7 +138,7 @@ describe("chat service test box", () => {
     expect((await service.testChat("alpine-dev", { contentJson: draft, messages: [], key: "a" })).status).toBe(400);
     expect((await service.testChat("alpine-dev", { contentJson: "not json", messages: msgs, key: "a" })).status).toBe(400);
     const { store: spent } = fakeStore(undefined, 25.5);
-    const capped = createChatService({ store: spent, model: fakeModel(), monthlyCapUsd: async () => 25 });
+    const capped = createChatService({ store: spent, model: fakeModel(), monthlyCapUsd: async () => 25, capBufferUsd: async () => 0, sendCapAlert: async () => undefined });
     expect((await capped.testChat("alpine-dev", { contentJson: draft, messages: msgs, key: "a" })).status).toBe(503);
     let last = 200;
     for (let i = 0; i < 21; i += 1) last = (await service.testChat("alpine-dev", { contentJson: draft, messages: msgs, key: "busy-person" })).status;

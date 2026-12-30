@@ -21,6 +21,8 @@ export default function ChatSettingsPage() {
   const [capOpen, setCapOpen] = useState(false);
   const [capText, setCapText] = useState("");
   const [capTyped, setCapTyped] = useState("");
+  const [bufferText, setBufferText] = useState("");
+  const [emailsText, setEmailsText] = useState("");
 
   async function load() {
     try {
@@ -76,14 +78,15 @@ export default function ChatSettingsPage() {
       <div className="card">
         <h3>Monthly spending cap</h3>
         <p style={{ marginTop: 0 }}>
-          <strong>${data.spendThisMonthUsd.toFixed(2)}</strong> spent this month of the <strong>${data.monthlyCapUsd}</strong> cap. When the cap is reached the bot stops answering until next month.
+          <strong>${data.spendThisMonthUsd.toFixed(2)}</strong> spent this month of the <strong>${data.monthlyCapUsd}</strong> cap. Reaching the cap sends an email and the bot keeps answering. It stops only at <strong>${data.monthlyCapUsd + data.capBufferUsd}</strong> (the cap plus ${data.capBufferUsd} of extra room), and emails again, until next month.
         </p>
+        <p style={{ color: "var(--muted)", marginTop: 0 }}>Emails go to: {data.alertEmails.join(", ")}.</p>
         <div className="chat-meter" role="img" aria-label={`${pctOfCap.toFixed(0)} percent of the monthly cap used`} style={{ marginBottom: 10 }}>
           <div style={{ width: `${pctOfCap}%`, background: pctOfCap > 80 ? "var(--red)" : "var(--green)" }} />
         </div>
         <p style={{ color: "var(--muted)" }}>This is one number for all four chats (both websites, live and test), not one per website.</p>
-        <button type="button" onClick={() => { setCapText(String(data.monthlyCapUsd)); setCapTyped(""); setCapOpen(true); }}>
-          Change the monthly cap
+        <button type="button" onClick={() => { setCapText(String(data.monthlyCapUsd)); setBufferText(String(data.capBufferUsd)); setEmailsText(data.alertEmails.join(", ")); setCapTyped(""); setCapOpen(true); }}>
+          Change the cap, extra room and alert emails
         </button>
       </div>
 
@@ -178,6 +181,14 @@ export default function ChatSettingsPage() {
               <input type="number" min={1} step={1} value={capText} onChange={(e) => setCapText(e.target.value)} autoFocus />
             </label>
             <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span>Extra room past the cap before the bots stop (dollars)</span>
+              <input type="number" min={0} step={1} value={bufferText} onChange={(e) => setBufferText(e.target.value)} />
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span>Email these people at the cap and at the stop (separate with commas)</span>
+              <input type="text" value={emailsText} onChange={(e) => setEmailsText(e.target.value)} />
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <span>To confirm, type <strong>MONTHLY CAP</strong></span>
               <input type="text" value={capTyped} onChange={(e) => setCapTyped(e.target.value)} aria-label="Type MONTHLY CAP to confirm" />
             </label>
@@ -186,13 +197,13 @@ export default function ChatSettingsPage() {
               <button
                 type="button"
                 className="primary"
-                disabled={!(capNumber > 0) || !capConfirmed}
+                disabled={!(capNumber > 0) || !(Number(bufferText) >= 0 && bufferText.trim() !== "") || !emailsText.trim() || !capConfirmed}
                 onClick={async () => {
                   try {
-                    await chatApi.saveMonthlyCap(capNumber, "MONTHLY CAP");
+                    await chatApi.saveMonthlyCap(capNumber, "MONTHLY CAP", Number(bufferText), emailsText.split(/[\s,;]+/).filter(Boolean));
                     setCapOpen(false);
                     setCapTyped("");
-                    setNotice(`The monthly cap is now $${capNumber}.`);
+                    setNotice(`The monthly cap is now $${capNumber} with $${Number(bufferText)} of extra room.`);
                     await load();
                   } catch (e) {
                     setError(e instanceof ChatApiError ? e.message : "Could not change the cap.");

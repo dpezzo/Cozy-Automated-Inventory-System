@@ -2,6 +2,13 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2026-12-30 - Chatbot: spending alerts instead of a hard shutoff, spam protection, visitor IP saved (T30)
+
+- **The monthly cap is now a warning.** Reaching it (default $25) emails the alert list once for the month and the bots keep answering. They stop only at a **hard stop**, the cap plus an extra-room amount (default $10, so $35), which sends a second email once. Both amounts and the alert list are changed in Chatbot > Settings ("Change the cap, extra room and alert emails", confirmed by typing MONTHLY CAP like before), and each change is written to the change history. Alert recipients default to Cale and Darren. The emails go out through Resend like the autopilot reports; if Resend is not set up, nothing is sent and chats are unaffected. The "already emailed" marks reset each month. The admin test box obeys the hard stop too.
+- **Spam protection** on the public chat route, all before the AI is called (so spam costs nothing): an hourly limit of 60 chats per visitor on top of the per-minute one; a strike for every refused request, and five strikes in ten minutes block that visitor for an hour; and a hidden form field (`sbot_trap_x`, off-screen, skipped by keyboard and screen readers, marked so password managers ignore it) that only a script fills in, which blocks the visitor for an hour at once. Blocked visitors get the same "slow down" message. This is kept in memory, so a server restart clears the blocks. MaxMind country or datacenter blocking was left out on purpose: watch the transcripts first.
+- **The visitor's IP address is now saved with each chat** and shown in the admin (Chats list under the location, and in the transcript heading). It is saved once, when the chat starts, and deleted with the chat (90 days live, 14 test). Chats saved before today have none. This reverses the earlier "IP address is never saved" rule, so the privacy policy (Termageddon, T43) needs a line that the IP address is saved with chats to prevent abuse.
+- New migration `0026_chat_ip_address.sql` (Postgres and SQLite): one new empty column on `chat_conversations`. Additive only.
+
 ## 2026-12-30 - Chatbot: Quinn, header title, greets visitors by name, smaller notice (T30)
 
 - The Alpine Dryers bot is now named **Quinn** (greeting and locked rules). Winnie for CozyWinters is unchanged. A look already saved for a target keeps its saved name until it is edited or reset.

@@ -1,9 +1,13 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import type { ChatAdminStore } from "./adminStore";
 import {
+  getAlertEmails,
+  getCapBufferUsd,
   getMonthlyCapUsd,
   getRetentionDays,
   isChatEnabled,
+  setAlertEmails,
+  setCapBufferUsd,
   setChatEnabled,
   setMonthlyCapUsd,
   setRetentionDays,
@@ -133,14 +137,22 @@ export function createChatAdminRouter(deps: ChatAdminDeps) {
         throw new Refusal(400, "CONFIRM_REQUIRED", `Type ${MONTHLY_CAP_CONFIRM} to confirm this change.`);
       }
       const before = await getMonthlyCapUsd();
+      const bufferBefore = await getCapBufferUsd();
+      const emailsBefore = await getAlertEmails();
       let usd: number;
+      let bufferUsd = bufferBefore;
+      let alertEmails = emailsBefore;
       try {
         usd = await setMonthlyCapUsd(Number(req.body?.usd));
+        if (req.body?.bufferUsd !== undefined) bufferUsd = await setCapBufferUsd(Number(req.body.bufferUsd));
+        if (req.body?.alertEmails !== undefined) alertEmails = await setAlertEmails(req.body.alertEmails);
       } catch (err) {
         throw new Refusal(400, "INVALID_VALUE", err instanceof Error ? err.message : "Invalid amount.");
       }
       await store.audit("all", actorOf(req), "monthly-cap", `Changed the monthly AI spend cap from $${before} to $${usd}`);
-      res.json({ monthlyCapUsd: usd });
+      if (bufferUsd !== bufferBefore) await store.audit("all", actorOf(req), "cap-extra-room", `Changed the extra room past the cap from $${bufferBefore} to $${bufferUsd}`);
+      if (alertEmails.join(",") !== emailsBefore.join(",")) await store.audit("all", actorOf(req), "alert-emails", `Changed who is emailed about chatbot spending: ${alertEmails.join(", ")}`);
+      res.json({ monthlyCapUsd: usd, capBufferUsd: bufferUsd, alertEmails });
     }),
   );
 
@@ -157,6 +169,8 @@ export function createChatAdminRouter(deps: ChatAdminDeps) {
         enabled: await isChatEnabled(target),
         retentionDays: await getRetentionDays(target),
         monthlyCapUsd: await getMonthlyCapUsd(),
+        capBufferUsd: await getCapBufferUsd(),
+        alertEmails: await getAlertEmails(),
         spendThisMonthUsd: await store.spendSince(monthStartIso(now())),
         last30Days: await admin.stats(target, since),
         topQuestions: await admin.topQuestions(target, since, 15),

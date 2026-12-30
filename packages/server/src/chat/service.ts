@@ -7,7 +7,8 @@ import { costUsd } from "./pricing";
 import { buildSystemPrompt, extractContactToken, isBroadAirflowQuestion } from "./prompt";
 import { buildPricingMatrix, shouldIncludePricingMatrix, type PricingMatrix } from "./pricingMatrix";
 import { validateMessages } from "./validation";
-import { getMonthlyCapUsd, isChatEnabled } from "./chatSettings";
+import { getCapBufferUsd, getMonthlyCapUsd, isChatEnabled } from "./chatSettings";
+import { alertOncePerMonth, sendCapAlertEmail, type SendCapAlert } from "./capAlerts";
 import { getStyle } from "./style";
 import type { ChatStore } from "./store";
 import { storeOf, type ChatTarget } from "./targets";
@@ -24,6 +25,9 @@ export interface ChatServiceOptions {
   /** Test hooks. */
   isEnabled?: (target: ChatTarget) => Promise<boolean>;
   monthlyCapUsd?: () => Promise<number>;
+  capBufferUsd?: () => Promise<number>;
+  /** Test hook: replaces the real spending-alert email. */
+  sendCapAlert?: SendCapAlert;
 }
 
 /** Locked behavior rules per store. A store with no rules yet cannot be switched on. */
@@ -51,6 +55,28 @@ export function createChatService(options: ChatServiceOptions) {
   const perVisitor = new WindowLimiter(options.perVisitorPerMinute ?? 10, 60_000, now);
   const dailyCap = new DailyCap(options.dailyCapPerTarget ?? 500, now);
   const engines = new Map<ChatTarget, ReturnType<typeof createChatEngine>>();
+
+  /**
+   * The monthly cap is a warning, not a wall: reaching it emails the alert list once and the bots keep answering. They
+   * stop only at the hard stop (the cap plus the extra room), which also emails once. Both alerts reset each month.
+   */
+  async function spendGate(): Promise<boolean> {
+    const cap = await (options.monthlyCapUsd ?? getMonthlyCapUsd)();
+    const buffer = await (options.capBufferUsd ?? getCapBufferUsd)();
+    const hardStop = cap + buffer;
+    const spend = await options.store.spendSince(monthStartIso(now()));
+    if (spend >= cap) {
+      const monthKey = new Date(now()).toISOString().slice(0, 7);
+      const send = options.sendCapAlert ?? sendCapAlertEmail;
+      const level = spend >= hardStop ? "hard" : "cap";
+      try {
+        await alertOncePerMonth({ level, spendUsd: spend, capUsd: cap, hardStopUsd: hardStop }, monthKey, send);
+      } catch (err) {
+        console.error("Chatbot spending alert failed:", err instanceof Error ? err.message : err);
+      }
+    }
+    return spend < hardStop;
+  }
   // The built prompt is reused until the published content changes.
   const prompts = new Map<ChatTarget, { versionId: string; year: number; prompt: string }>();
 
@@ -87,10 +113,7 @@ export function createChatService(options: ChatServiceOptions) {
       },
       perVisitor,
       dailyCap,
-      spendAllowed: async () => {
-        const cap = await (options.monthlyCapUsd ?? getMonthlyCapUsd)();
-        return (await options.store.spendSince(monthStartIso(now()))) < cap;
-      },
+      spendAllowed: spendGate,
       airflowReply: base?.airflowReply,
       pricingMatrix: async (latest) => {
         if (!shouldIncludePricingMatrix(latest)) return undefined;
@@ -107,6 +130,7 @@ export function createChatService(options: ChatServiceOptions) {
           visitorHash: r.meta.visitorHash,
           location: r.meta.location ?? null,
           visitorName: r.meta.visitorName ?? null,
+          ip: r.meta.ip ?? null,
           model: r.model,
           userMessage: r.messages.at(-1)?.content ?? "",
           reply: r.reply,
@@ -134,8 +158,7 @@ export function createChatService(options: ChatServiceOptions) {
     const chosen = input.modelName ? (options.modelFor?.(input.modelName) ?? null) : options.model;
     if (!chosen) return { status: 400, body: { error: "That model is not available for testing." } };
     if (!testLimiter.allow(input.key)) return { status: 429, body: { error: MESSAGES.tooFast } };
-    const cap = await (options.monthlyCapUsd ?? getMonthlyCapUsd)();
-    if ((await options.store.spendSince(monthStartIso(now()))) >= cap) return { status: 503, body: { error: "The monthly AI spend cap has been reached." } };
+    if (!(await spendGate())) return { status: 503, body: { error: "The chatbot hard stop on monthly AI spending has been reached." } };
     if (testInFlight >= 2) return { status: 503, body: { error: MESSAGES.busy } };
 
     const latest = checked.messages.at(-1)?.content ?? "";
