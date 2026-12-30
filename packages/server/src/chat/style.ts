@@ -41,6 +41,8 @@ export const styleSchema = z.object({
   tagline: z.string().trim().min(1).max(80).default("AI assistant"),
   launcherGlow: z.boolean().default(false),
   assistantName: z.string().trim().min(1).max(40),
+  // The bold title in the chat header. Left blank on older saved looks: the store default fills it in (see getStyle).
+  headerTitle: z.string().trim().min(1).max(60).optional(),
   launcherText: z.string().trim().min(1).max(40),
   greeting: z.string().trim().min(1).max(300),
   avatarUrl: z.union([
@@ -68,9 +70,10 @@ export const DEFAULT_STYLES: Record<ChatStore, ChatStyle> = {
     buttonShape: "square",
     tagline: "Alpine Dryers AI assistant",
     launcherGlow: true,
-    assistantName: "Aspen",
+    headerTitle: "Alpine Dryers Assistant",
+    assistantName: "Quinn",
     launcherText: "Chat With Questions",
-    greeting: "Hi! I'm Aspen, the Alpine Dryers AI assistant. Ask me anything about our boot, glove & gear dryers: sizes, prices, which model fits your needs.",
+    greeting: "Hi! I'm Quinn, the Alpine Dryers AI assistant. Ask me anything about our boot, glove & gear dryers: sizes, prices, which model fits your needs.",
     avatarUrl: "/api/chat/avatar/alpine.svg", position: "right", cornerRadius: 16,
   },
   cozy: {
@@ -85,6 +88,7 @@ export const DEFAULT_STYLES: Record<ChatStore, ChatStyle> = {
     buttonShape: "pill",
     tagline: "CozyWinters AI assistant",
     launcherGlow: false,
+    headerTitle: "CozyWinters Assistant",
     assistantName: "Winnie",
     launcherText: "Questions? Chat with us",
     greeting: "Hi! I'm Winnie, the CozyWinters AI assistant. Ask me anything about our products.",
@@ -133,7 +137,7 @@ export async function getStyle(target: ChatTarget): Promise<ChatStyle> {
   if (raw) {
     try {
       const parsed = styleSchema.safeParse(JSON.parse(raw));
-      if (parsed.success) return parsed.data;
+      if (parsed.success) return { ...parsed.data, headerTitle: parsed.data.headerTitle ?? DEFAULT_STYLES[storeOf(target)].headerTitle };
     } catch {
       // fall through to the default
     }

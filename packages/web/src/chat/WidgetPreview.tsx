@@ -41,7 +41,7 @@ export function WidgetPreview({ style }: { style: ChatStyle }) {
         <div style={{ background: c.primary, color: c.primaryText, padding: "10px 12px", display: "flex", alignItems: "center", gap: 8 }}>
           {style.avatarUrl ? <img src={style.avatarUrl} alt="" width={26} height={26} style={{ borderRadius: "50%", objectFit: "cover" }} /> : <span aria-hidden style={{ width: 26, height: 26, borderRadius: "50%", background: c.accent, display: "inline-block" }} />}
           <div style={{ minWidth: 0 }}>
-            <strong style={{ fontSize: 14, display: "block", ...heading }}>{style.assistantName}</strong>
+            <strong style={{ fontSize: 14, display: "block", ...heading }}>{style.headerTitle || style.assistantName}</strong>
             <span style={{ fontSize: 11, opacity: 0.8 }}>{style.tagline}</span>
           </div>
         </div>

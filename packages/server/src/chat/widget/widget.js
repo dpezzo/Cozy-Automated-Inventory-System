@@ -130,7 +130,7 @@
     "@keyframes sbot-bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}}",
     ".sbot__error{border:1px solid #b91c1c;background:#fef2f2;color:#7f1d1d;border-radius:8px;padding:.5rem .7rem;font-size:13px}",
     ".sbot__error a{color:#7f1d1d}",
-    ".sbot__notice{font-size:11px;padding:.35rem .75rem 0;opacity:.8;margin:0}",
+    ".sbot__notice{font-size:9.5px;padding:.35rem .75rem 0;opacity:.8;margin:0}",
     ".sbot__who{display:flex;align-items:center;gap:.5rem;padding:.4rem .75rem 0;font-size:12px}",
     ".sbot__who label{white-space:nowrap;opacity:.85}",
     ".sbot__who input{flex:1;min-width:0;border:1px solid rgba(0,0,0,.35);border-radius:999px;padding:.25rem .7rem;background:#fff;color:#1a1a1a;font-size:12px}",
@@ -329,7 +329,7 @@
       badge.appendChild(img);
     } else badge.appendChild(icon("message", 20));
     var titles = el("div");
-    titles.append(text(el("p", "sbot__title"), name), text(el("p", "sbot__sub"), String(style.tagline || "AI assistant").slice(0, 80)));
+    titles.append(text(el("p", "sbot__title"), String(style.headerTitle || name).slice(0, 60)), text(el("p", "sbot__sub"), String(style.tagline || "AI assistant").slice(0, 80)));
     brand.append(badge, titles);
     var closeBtn = el("button", "sbot__close", { type: "button", "aria-label": "Close chat" });
     closeBtn.appendChild(icon("x", 18));

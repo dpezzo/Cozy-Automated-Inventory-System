@@ -125,6 +125,10 @@ export default function ChatStylePage() {
                 <input type="text" value={style.assistantName} maxLength={40} onChange={(e) => set("assistantName", e.target.value)} />
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <span>Header title (top bar of the chat)</span>
+                <input type="text" value={style.headerTitle ?? ""} maxLength={60} placeholder={style.assistantName} onChange={(e) => set("headerTitle", e.target.value)} />
+              </label>
+              <label style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <span>Launcher button text</span>
                 <input type="text" value={style.launcherText} maxLength={40} onChange={(e) => set("launcherText", e.target.value)} />
               </label>

@@ -220,6 +220,7 @@ export interface ChatStyle {
   tagline: string;
   launcherGlow: boolean;
   assistantName: string;
+  headerTitle?: string;
   launcherText: string;
   greeting: string;
   avatarUrl: string;
