@@ -73,7 +73,7 @@ export const DEFAULT_STYLES: Record<ChatStore, ChatStyle> = {
     headerTitle: "Alpine Dryers Assistant",
     assistantName: "Quinn",
     launcherText: "Chat With Questions",
-    greeting: "Hi! I'm Quinn, the Alpine Dryers AI assistant. Ask me anything about our boot, glove & gear dryers: sizes, prices, which model fits your needs.",
+    greeting: "Hi! I'm {name}, the Alpine Dryers AI assistant. Ask me anything about our boot, glove & gear dryers: sizes, prices, which model fits your needs.",
     avatarUrl: "/api/chat/avatar/alpine.svg", position: "right", cornerRadius: 16,
   },
   cozy: {
@@ -91,7 +91,7 @@ export const DEFAULT_STYLES: Record<ChatStore, ChatStyle> = {
     headerTitle: "CozyWinters Assistant",
     assistantName: "Winnie",
     launcherText: "Questions? Chat with us",
-    greeting: "Hi! I'm Winnie, the CozyWinters AI assistant. Ask me anything about our products.",
+    greeting: "Hi! I'm {name}, the CozyWinters AI assistant. Ask me anything about our products.",
     avatarUrl: "", position: "right", cornerRadius: 10,
   },
 };
@@ -137,6 +137,8 @@ export async function getStyle(target: ChatTarget): Promise<ChatStyle> {
   if (raw) {
     try {
       const parsed = styleSchema.safeParse(JSON.parse(raw));
+      // Greetings saved before the {name} token existed named the bot outright; turn that into the token.
+      if (parsed.success) parsed.data.greeting = parsed.data.greeting.replace(/^(Hi! I'm )(Aspen|Winnie)(,)/, "$1{name}$3");
       if (parsed.success) return { ...parsed.data, headerTitle: parsed.data.headerTitle ?? DEFAULT_STYLES[storeOf(target)].headerTitle };
     } catch {
       // fall through to the default

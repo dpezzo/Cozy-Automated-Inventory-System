@@ -133,7 +133,7 @@ export default function ChatStylePage() {
                 <input type="text" value={style.launcherText} maxLength={40} onChange={(e) => set("launcherText", e.target.value)} />
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, gridColumn: "1 / -1" }}>
-                <span>Greeting (the first message visitors see; it is not sent to the AI)</span>
+                <span>Greeting (the first message visitors see; it is not sent to the AI). Type {"{name}"} where the assistant name should appear.</span>
                 <input type="text" value={style.greeting} maxLength={300} onChange={(e) => set("greeting", e.target.value)} />
               </label>
               <label style={{ display: "flex", flexDirection: "column", gap: 4, gridColumn: "1 / -1" }}>

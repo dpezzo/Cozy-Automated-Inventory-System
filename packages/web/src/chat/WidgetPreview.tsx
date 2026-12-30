@@ -46,7 +46,7 @@ export function WidgetPreview({ style }: { style: ChatStyle }) {
           </div>
         </div>
         <div style={{ flex: 1, padding: 10, display: "flex", flexDirection: "column", gap: 8, overflow: "hidden" }}>
-          <div style={bubble(c.bot, c.botText, "flex-start")}>{style.greeting}</div>
+          <div style={bubble(c.bot, c.botText, "flex-start")}>{style.greeting.split("{name}").join(style.assistantName)}</div>
           <div style={bubble(c.user, c.userText, "flex-end")}>How wide is the 6-pair?</div>
           <div style={bubble(c.bot, c.botText, "flex-start")}>The <span style={{ color: c.accent, fontWeight: 600, textDecoration: "underline" }}>PRO 6-pair</span> is 18 inches wide.</div>
           {style.buttonShape === "square" && <div style={{ ...heading, background: c.primary, color: c.primaryText, borderRadius: 8, padding: "7px 8px", fontSize: 11, fontWeight: 700, textAlign: "center" }}>Go to Contact Form</div>}

@@ -228,7 +228,7 @@
     var links = cfg.links || { contactUrl: null, phone: "", series: {}, products: {} };
     var name = String(style.assistantName || "Assistant").slice(0, 40);
     var launcherText = String(style.launcherText || "Chat").slice(0, 40);
-    var greetingText = String(style.greeting || "Hi! How can I help?").slice(0, 300);
+    var greetingText = String(style.greeting || "Hi! How can I help?").split("{name}").join(name).slice(0, 300);
     var contactHref = sameOriginHref(links.contactUrl);
     var phoneDigits = String(links.phone || "").replace(/\D/g, "");
     var days = Number(cfg.retentionDays);

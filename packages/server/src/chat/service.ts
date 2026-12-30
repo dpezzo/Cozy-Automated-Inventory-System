@@ -8,6 +8,7 @@ import { buildSystemPrompt, extractContactToken, isBroadAirflowQuestion } from "
 import { buildPricingMatrix, shouldIncludePricingMatrix, type PricingMatrix } from "./pricingMatrix";
 import { validateMessages } from "./validation";
 import { getMonthlyCapUsd, isChatEnabled } from "./chatSettings";
+import { getStyle } from "./style";
 import type { ChatStore } from "./store";
 import { storeOf, type ChatTarget } from "./targets";
 
@@ -76,7 +77,8 @@ export function createChatService(options: ChatServiceOptions) {
       systemPrompt: async () => {
         const prompt = await loadPrompt(target);
         if (!prompt) throw new Error("No published content for this target.");
-        return prompt;
+        // The bot's name is the Appearance setting, so renaming it there changes it here too.
+        return prompt.split("{{assistant_name}}").join((await getStyle(target)).assistantName);
       },
       isEnabled: async () => {
         if (!model || !base) return false;

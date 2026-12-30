@@ -8,6 +8,7 @@ All notable changes to the CozyWinters Olliix inventory reconciliation app are d
 - The chat header's bold title is now its own setting, **Header title** (Appearance > Words and shape): "Alpine Dryers Assistant" and "CozyWinters Assistant" by default. The bot's name appears only in the greeting. A saved look without a header title picks up the store default.
 - If a shopper enters their first name, the AI is now told it (as a label only, never as an instruction): its first reply greets and thanks them by name, later replies use it only now and then. This replaces the earlier note that the name was not sent to the AI; the name is still limited to letters, spaces, hyphens, apostrophes and periods, 30 characters.
 - The "AI answers can be wrong..." notice under the chat is smaller (9.5px, was 11px).
+- The name is no longer typed into the greeting or the locked rules: the **Assistant name** setting now feeds both. The greeting uses a `{name}` token (default greetings already do; a saved greeting that began "Hi! I'm Aspen," or "Hi! I'm Winnie," is converted automatically), and the rules' `{{assistant_name}}` is filled in when the prompt is built. A greeting that names the bot outright (for example "Quinn") still shows what was typed until it is changed to `{name}`.
 - No database change.
 
 ## 2026-12-24 - Chatbot gets a name per store: Aspen (Alpine Dryers), Winnie (CozyWinters) (T30)
