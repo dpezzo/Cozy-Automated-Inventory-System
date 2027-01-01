@@ -171,6 +171,9 @@ export default function AutopilotPage() {
                     Save senders
                   </button>
                 </div>
+                <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
+                  Separate with commas. Type a single address (cale@delutti.com) or a whole domain (@olliix.com, or *@olliix.com) to accept any address at that domain.
+                </div>
               </div>
             ))}
           </div>

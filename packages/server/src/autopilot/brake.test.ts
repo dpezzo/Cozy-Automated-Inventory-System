@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { countCarriedRows, evaluateBrake, DEFAULT_BRAKE_LIMITS, type BrakeInput } from "./brake";
-import { parseSenderList, isSenderApproved, passesAuthentication } from "./senders";
+import { parseSenderList, isSenderApproved, isSharedMailDomain, passesAuthentication } from "./senders";
 
 const normal: BrakeInput = {
   fileRowCount: 6200,
@@ -111,6 +111,25 @@ describe("sender checks", () => {
     expect(isSenderApproved("CALE@delutti.com", approved)).toBe(true);
     expect(isSenderApproved("evil@example.com", approved)).toBe(false);
     expect(isSenderApproved(null, approved)).toBe(false);
+  });
+
+  it("approves a whole domain written as @domain, and reads *@domain as the same thing", () => {
+    expect(parseSenderList("*@Olliix.com, cale@delutti.com, @olliix.com")).toEqual(["@olliix.com", "cale@delutti.com"]);
+    const approved = ["@olliix.com", "cale@delutti.com"];
+    expect(isSenderApproved("donotreply@olliix.com", approved)).toBe(true);
+    expect(isSenderApproved("No-Reply@OLLIIX.com", approved)).toBe(true);
+    expect(isSenderApproved("noreply@olliix.com", approved)).toBe(true);
+    expect(isSenderApproved("x@mail.olliix.com", approved)).toBe(false); // subdomains are not covered
+    expect(isSenderApproved("x@notolliix.com", approved)).toBe(false);
+    expect(isSenderApproved("x@olliix.com.evil.com", approved)).toBe(false);
+    expect(isSenderApproved("olliix.com", approved)).toBe(false);
+    expect(isSenderApproved("other@delutti.com", approved)).toBe(false); // a listed address does not open its domain
+  });
+
+  it("recognises free mail services, which may not be approved as a whole domain", () => {
+    expect(isSharedMailDomain("@gmail.com")).toBe(true);
+    expect(isSharedMailDomain("Outlook.com")).toBe(true);
+    expect(isSharedMailDomain("@olliix.com")).toBe(false);
   });
 
   it("requires a passing DMARC result in the authentication header", () => {

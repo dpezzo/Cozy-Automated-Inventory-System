@@ -2,6 +2,14 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2027-01-01 - Autopilot: approve a whole vendor domain instead of single addresses
+
+- **Approved senders can now be a whole domain.** Type `@olliix.com` (or `*@olliix.com`, which is saved as `@olliix.com`) in a vendor's approved senders on the Autopilot page and any address at that domain is accepted. Single addresses still work and can be mixed in the same list. This ends the guessing: Olliix sent its Dealer Inventory email from `no-reply@olliix.com` on 12/31 (yesterday's run was ignored as "Sender is not approved"), after earlier mail from `noreply@` and `donotreply@`.
+- **A domain entry covers that exact domain only**, not its subdomains (`@olliix.com` does not cover `x@mail.olliix.com`). Listing one address at a domain does not open the rest of it.
+- **Still protected against forged mail.** The DMARC check that runs after the sender check is unchanged, so an email that only claims to be from an approved domain is still ignored.
+- **Free mail services are refused as a whole domain** (gmail.com, outlook.com, yahoo.com, icloud.com and similar), because anyone can open a mailbox there. List the single address instead.
+- The Autopilot page shows a short hint under each sender box. No database change: the setting is the same text list as before.
+
 ## 2026-12-25 - Autopilot no longer answers its own reports (T49)
 
 On 12/25 the autopilot emailed itself in a loop: 64 "Could not use this email" notices to Cale and Darren between 5:04 and 7:18 AM, one every poll (2 minutes), until the mail was cleared.

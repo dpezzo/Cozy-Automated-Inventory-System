@@ -2,7 +2,7 @@ import { getRepository } from "../db";
 import { getVendorDownloadLink } from "../domain/vendorDownloadService";
 import { ValidationError } from "../errors";
 import { DEFAULT_BRAKE_LIMITS, type BrakeLimits } from "./brake";
-import { parseSenderList } from "./senders";
+import { isDomainEntry, isSharedMailDomain, parseSenderList } from "./senders";
 
 /** "off" does nothing; "review" reads the mailbox and reports what it would have done (Stage 1 pushes nothing). */
 export type AutopilotMode = "off" | "review";
@@ -160,11 +160,15 @@ export async function setVendorAutopilot(vendorKey: string, patch: { enabled?: u
   }
   if (patch.approvedSenders !== undefined) {
     if (typeof patch.approvedSenders !== "string") {
-      throw new ValidationError("INVALID_AUTOPILOT_SETTINGS", "approvedSenders must be a comma-separated list of email addresses.");
+      throw new ValidationError("INVALID_AUTOPILOT_SETTINGS", "approvedSenders must be a comma-separated list of email addresses or @domains.");
     }
     const list = parseSenderList(patch.approvedSenders);
-    const bad = list.find((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e));
-    if (bad) throw new ValidationError("INVALID_AUTOPILOT_SETTINGS", `"${bad}" is not a valid email address.`);
+    const bad = list.find((e) => (isDomainEntry(e) ? !/^@[^\s@]+\.[^\s@]+$/.test(e) : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)));
+    if (bad) throw new ValidationError("INVALID_AUTOPILOT_SETTINGS", `"${bad}" is not a valid email address or @domain.`);
+    const shared = list.find((e) => isDomainEntry(e) && isSharedMailDomain(e));
+    if (shared) {
+      throw new ValidationError("INVALID_AUTOPILOT_SETTINGS", `"${shared}" is a free mail service, so approving the whole domain would approve anyone. List the single address instead.`);
+    }
     await repo.setAppSetting(vendorSendersKey(vendorKey), list.join(", "));
   }
 }

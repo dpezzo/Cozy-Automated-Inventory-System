@@ -161,6 +161,24 @@ describe("processInboundMessage (Stage 1, review only)", () => {
     expect(reports[0]!.notes[0]).toContain("not an approved sender");
   });
 
+  it("accepts any address at a domain approved as @domain, but still ignores a forged one", async () => {
+    await setVendorAutopilot("olliix", { approvedSenders: "@delutti.com" });
+    const ok = await processInboundMessage(email({ from: "brand-new-address@delutti.com" }), deps);
+    expect(["REVIEWED", "HELD", "DUPLICATE"]).toContain(ok);
+    const forged = await processInboundMessage(email({ from: "brand-new-address@delutti.com", authResults: "mx.google.com; dmarc=fail" }), deps);
+    expect(forged).toBe("IGNORED");
+    const stranger = await processInboundMessage(email({ from: "someone@not-delutti.com" }), deps);
+    expect(stranger).toBe("IGNORED");
+    await setVendorAutopilot("olliix", { approvedSenders: "cale@delutti.com" });
+  });
+
+  it("refuses to approve a whole free-mail domain", async () => {
+    await expect(setVendorAutopilot("olliix", { approvedSenders: "@gmail.com" })).rejects.toThrow(/free mail service/);
+    await expect(setVendorAutopilot("olliix", { approvedSenders: "@nodot" })).rejects.toThrow(/not a valid/);
+    await setVendorAutopilot("olliix", { approvedSenders: "*@olliix.com" }); // stored as @olliix.com
+    await setVendorAutopilot("olliix", { approvedSenders: "cale@delutti.com" });
+  });
+
   it("merges a discontinued-items list sent on its own, without creating a run", async () => {
     await setVendorAutopilot("olliix", { approvedSenders: "cale@delutti.com" });
     const outcome = await processInboundMessage(

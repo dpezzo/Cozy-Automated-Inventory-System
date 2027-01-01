@@ -1,17 +1,50 @@
-/** Splits a comma/semicolon/newline separated list of email addresses into a clean, lower-cased, de-duplicated list. */
+/**
+ * Splits a comma/semicolon/newline separated list of approved senders into a clean, lower-cased, de-duplicated list.
+ * An entry is either one address (cale@delutti.com) or a whole domain (@olliix.com). "*@olliix.com" is accepted as a
+ * way of typing the same domain entry and is stored as "@olliix.com".
+ */
 export function parseSenderList(raw: string | null | undefined): string[] {
   if (!raw) return [];
   const seen = new Set<string>();
   for (const part of raw.split(/[,;\n]/)) {
-    const email = part.trim().toLowerCase();
-    if (email) seen.add(email);
+    let entry = part.trim().toLowerCase();
+    if (entry.startsWith("*@")) entry = entry.slice(1);
+    if (entry) seen.add(entry);
   }
   return [...seen];
 }
 
+/** True for a whole-domain entry such as "@olliix.com". */
+export function isDomainEntry(entry: string): boolean {
+  return entry.startsWith("@");
+}
+
+/**
+ * Free mail services where anyone can open a mailbox. Approving a whole domain here would approve the world, so a
+ * domain entry is refused for these; approve the single address instead.
+ */
+const SHARED_MAIL_DOMAINS = new Set([
+  "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "yahoo.com", "ymail.com",
+  "aol.com", "icloud.com", "me.com", "mac.com", "proton.me", "protonmail.com", "gmx.com", "mail.com", "zoho.com",
+]);
+
+export function isSharedMailDomain(domain: string): boolean {
+  return SHARED_MAIL_DOMAINS.has(domain.replace(/^@/, "").toLowerCase());
+}
+
+/**
+ * A sender is approved when the address is listed exactly, or when its domain is listed as "@domain".
+ * A domain entry covers that exact domain only, not its subdomains (@olliix.com does not cover x@mail.olliix.com).
+ * The DMARC check that runs after this (passesAuthentication) is what stops a forged From address.
+ */
 export function isSenderApproved(sender: string | null | undefined, approved: string[]): boolean {
   if (!sender) return false;
-  return approved.includes(sender.trim().toLowerCase());
+  const address = sender.trim().toLowerCase();
+  if (approved.includes(address)) return true;
+  const at = address.lastIndexOf("@");
+  if (at < 1) return false;
+  const domain = address.slice(at);
+  return approved.some((entry) => isDomainEntry(entry) && entry === domain);
 }
 
 /**
