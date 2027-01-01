@@ -9,7 +9,7 @@ import { ValidationError } from "../errors";
 import { countCarriedRows, evaluateBrake, type BrakeResult } from "./brake";
 import type { InboundMessage } from "./inbox";
 import { sendAutopilotReport, type AutopilotReportData } from "./report";
-import { isAutopilotReportSubject } from "./reportGuard";
+import { isAutopilotReportSubject, isPriceComparisonSubject } from "./reportGuard";
 import {
   getAllEnabledSenders,
   getBrakeLimits,
@@ -211,6 +211,11 @@ async function decide(message: InboundMessage, deps: ProcessDeps): Promise<Final
   }
   if (message.autoReplied) {
     return { outcome: "IGNORED", vendorKey: null, fileId: null, runId: null, details: { reason: "This is an automatic reply." }, report: null };
+  }
+  // The quarterly Volt Heat and Warm & Safe price comparisons are emailed to this address too. They are reports for people,
+  // not inventory files, so leave them alone instead of rejecting the spreadsheet with a confusing "could not be read" error.
+  if (isPriceComparisonSubject(message.subject)) {
+    return { outcome: "IGNORED", vendorKey: null, fileId: null, runId: null, details: { reason: "A price comparison report, not an inventory file." }, report: null };
   }
 
   // Gate 1: stay silent for anyone not approved anywhere, so strangers learn nothing and get no reply.

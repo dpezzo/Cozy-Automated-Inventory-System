@@ -9,6 +9,14 @@ export function isAutopilotReportSubject(subject: string | null | undefined): bo
   return /^\s*(?:(?:re|fwd?)\s*:\s*)*autopilot\s*:/i.test(subject ?? "");
 }
 
+/**
+ * True for the quarterly "Volt Heat Price Comparison - <date>" and "Warm & Safe Price Comparison - <date>" emails. They are
+ * reports for people, sent to the inventory address but never an inventory file, so autopilot leaves them alone.
+ */
+export function isPriceComparisonSubject(subject: string | null | undefined): boolean {
+  return /\bprice\s+comparison\b/i.test(subject ?? "");
+}
+
 /** The most report emails sent in any rolling hour. A normal day is roughly ten, so this only ever bites on a runaway. */
 export const MAX_REPORTS_PER_HOUR = 12;
 const HOUR_MS = 60 * 60 * 1000;

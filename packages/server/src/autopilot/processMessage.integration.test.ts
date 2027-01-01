@@ -172,6 +172,16 @@ describe("processInboundMessage (Stage 1, review only)", () => {
     await setVendorAutopilot("olliix", { approvedSenders: "cale@delutti.com" });
   });
 
+  it("ignores a price comparison report from an approved sender, with no reply and no run", async () => {
+    const outcome = await processInboundMessage(
+      email({ subject: "Volt Heat Price Comparison - 2027-01-01", attachments: [{ filename: "volt-price-comparison-2027-01-01.xlsx", content: OLLIIX_FILE }] }),
+      deps,
+    );
+    expect(outcome).toBe("IGNORED");
+    expect(reports).toHaveLength(0);
+    expect(pulls).toBe(0);
+  });
+
   it("refuses to approve a whole free-mail domain", async () => {
     await expect(setVendorAutopilot("olliix", { approvedSenders: "@gmail.com" })).rejects.toThrow(/free mail service/);
     await expect(setVendorAutopilot("olliix", { approvedSenders: "@nodot" })).rejects.toThrow(/not a valid/);

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { allowReport, getReportsPausedAt, isAutopilotReportSubject, MAX_REPORTS_PER_HOUR, resetReportThrottle, AUTOPILOT_REPORT_HEADER } from "./reportGuard";
+import { allowReport, getReportsPausedAt, isAutopilotReportSubject, isPriceComparisonSubject, MAX_REPORTS_PER_HOUR, resetReportThrottle, AUTOPILOT_REPORT_HEADER } from "./reportGuard";
 import { ownMailboxAddresses, shouldCopySender } from "./senders";
 import { messageFlagsFromHeaders } from "./inbox";
 
@@ -15,6 +15,20 @@ describe("isAutopilotReportSubject", () => {
     expect(isAutopilotReportSubject("Fwd: Volt Heat Inventory - 2026-12-25")).toBe(false);
     expect(isAutopilotReportSubject("Please check the autopilot: it is slow")).toBe(false);
     expect(isAutopilotReportSubject(null)).toBe(false);
+  });
+});
+
+describe("isPriceComparisonSubject", () => {
+  it("matches the quarterly price comparison emails, including replies and forwards", () => {
+    expect(isPriceComparisonSubject("Volt Heat Price Comparison - 2027-01-01")).toBe(true);
+    expect(isPriceComparisonSubject("Warm & Safe Price Comparison - 2027-01-01")).toBe(true);
+    expect(isPriceComparisonSubject("Fwd: volt heat price   comparison - 2027-04-01")).toBe(true);
+  });
+  it("does not match vendor inventory mail", () => {
+    expect(isPriceComparisonSubject("Volt Heat Inventory - 2027-01-01")).toBe(false);
+    expect(isPriceComparisonSubject("Dealer Inventory")).toBe(false);
+    expect(isPriceComparisonSubject("Cozy Winters - GOBI Available Inventory")).toBe(false);
+    expect(isPriceComparisonSubject(null)).toBe(false);
   });
 });
 
