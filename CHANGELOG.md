@@ -2,6 +2,10 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2027-01-01 - Autopilot page: quick link to Recent emails and downloads
+
+- A **"Jump to recent emails and downloads"** link now sits in the Autopilot page header, next to "Back to settings". Clicking it scrolls straight down to the Recent emails and downloads table (no more scrolling past the settings every time). It scrolls smoothly, or jumps instantly for anyone whose device is set to reduce motion. No database or server change.
+
 ## 2027-01-01 - Autopilot: approve a whole vendor domain instead of single addresses
 
 - **Approved senders can now be a whole domain.** Type `@olliix.com` (or `*@olliix.com`, which is saved as `@olliix.com`) in a vendor's approved senders on the Autopilot page and any address at that domain is accepted. Single addresses still work and can be mixed in the same list. This ends the guessing: Olliix sent its Dealer Inventory email from `no-reply@olliix.com` on 12/31 (yesterday's run was ignored as "Sender is not approved"), after earlier mail from `noreply@` and `donotreply@`.

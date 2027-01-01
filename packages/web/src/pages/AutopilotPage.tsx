@@ -92,6 +92,19 @@ export default function AutopilotPage() {
           description="Approved people can email a vendor file to the inventory mailbox. In review-only mode the hub reads it, compares it to Miva, and emails the admins what it would have done. It never sends anything to Miva."
         />
         <Link to="/settings" className="page-header-link">← Back to settings</Link>
+        {settings && (
+          <a
+            href="#recent-emails"
+            className="page-header-link"
+            onClick={(e) => {
+              e.preventDefault();
+              const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+              document.getElementById("recent-emails")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+            }}
+          >
+            Jump to recent emails and downloads ↓
+          </a>
+        )}
       </div>
       {error && <ErrorBanner message={error} />}
       {!isAdmin && <p style={{ fontSize: 13, color: "var(--muted)" }}>Only an admin can change these settings.</p>}
@@ -270,7 +283,7 @@ export default function AutopilotPage() {
             )}
           </div>
 
-          <div className="card">
+          <div className="card" id="recent-emails">
             <h3>Recent emails and downloads</h3>
             {settings.recent.length === 0 ? (
               <p style={{ fontSize: 13, color: "var(--muted)" }}>Nothing handled yet.</p>

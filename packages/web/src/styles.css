@@ -617,6 +617,7 @@ button.size-alert-collapsed svg:last-child { margin-left: auto; }
 .page-header > .intro-card:not(.intro-collapsed) { flex-basis: 100%; order: 99; }
 .page-header-link { margin-left: auto; font-size: 13px; white-space: nowrap; }
 .page-header-link + .page-header-action { margin-left: 0; }
+.page-header-link + .page-header-link { margin-left: 0; }
 .page-header-action { margin-left: auto; }
 .run-meta {
   display: flex;
