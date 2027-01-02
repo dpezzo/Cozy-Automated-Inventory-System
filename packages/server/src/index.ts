@@ -6,6 +6,7 @@ import { initRepository, getDbDriver } from "./db";
 import { createSessionStore } from "./sessionStore";
 import { router, errorHandler } from "./routes";
 import { startAutopilotPoller } from "./autopilot/poller";
+import { startAutopilotHealthCheck } from "./autopilot/healthCheck";
 import { startDownloadScheduler } from "./autopilot/scheduledDownload";
 import { startAutoPurgeScheduler } from "./domain/autoPurge";
 import { FeedUnavailableError, getFeedToken, recordFetch, renderFeed, startFeedRefreshScheduler, tokenMatches } from "./domain/shopperApprovedFeed";
@@ -121,6 +122,7 @@ async function main() {
 
   const autopilotPoller = startAutopilotPoller();
   const downloadScheduler = startDownloadScheduler();
+  const autopilotHealthCheck = startAutopilotHealthCheck();
   const autoPurgeScheduler = startAutoPurgeScheduler();
   const feedRefreshScheduler = startFeedRefreshScheduler();
 
@@ -129,6 +131,7 @@ async function main() {
     console.log("Shutting down...");
     autopilotPoller?.stop();
     downloadScheduler.stop();
+    autopilotHealthCheck.stop();
     autoPurgeScheduler.stop();
     feedRefreshScheduler.stop();
     server.close(() => process.exit(0));

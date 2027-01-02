@@ -83,6 +83,17 @@ export default function AutopilotPage() {
 
   const disabled = !isAdmin || settings === null || saving;
 
+  // The checker runs every 2 minutes whenever the server is up, so 10 quiet minutes while Autopilot is on means it is stuck.
+  const STALLED_AFTER_MS = 10 * 60 * 1000;
+  const lastTick = settings ? settings.poller.lastTickAt ?? settings.poller.startedAt : null;
+  const stalled =
+    settings !== null &&
+    settings.featureEnabled &&
+    settings.mode === "review" &&
+    settings.poller.mailboxConfigured &&
+    lastTick !== null &&
+    Date.now() - Date.parse(lastTick) > STALLED_AFTER_MS;
+
   function turnOff() {
     setConfirmOff(false);
     void save({ mode: "off" }, "Autopilot is off.");
@@ -128,6 +139,16 @@ export default function AutopilotPage() {
           style={{ borderColor: "var(--red)", background: "var(--red-soft)", color: "var(--red)", fontWeight: 600 }}
         >
           Autopilot is OFF. Vendor emails are not being read and scheduled downloads are not running. Choose "Review only" under Mode to turn it back on.
+        </div>
+      )}
+
+      {stalled && settings && (
+        <div
+          role="alert"
+          className="card"
+          style={{ borderColor: "var(--red)", background: "var(--red-soft)", color: "var(--red)", fontWeight: 600 }}
+        >
+          Autopilot is on, but the mailbox checker has not run since {formatEastern(settings.poller.lastTickAt ?? settings.poller.startedAt)} (more than 10 minutes ago). It may be stuck. Restarting the hub on Railway usually clears it.
         </div>
       )}
 

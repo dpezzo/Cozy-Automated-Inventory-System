@@ -359,7 +359,7 @@ export interface AutopilotSettings {
   downloadTime: string;
   brakeLimits: AutopilotBrakeLimits;
   vendors: AutopilotVendorSetting[];
-  poller: { mailboxConfigured: boolean; lastPollAt: string | null; lastError: string | null; lastHandledCount: number; reportsPausedAt: string | null };
+  poller: { mailboxConfigured: boolean; lastPollAt: string | null; lastTickAt: string | null; startedAt: string; lastError: string | null; lastHandledCount: number; reportsPausedAt: string | null };
   recent: AutopilotMessageDto[];
 }
 

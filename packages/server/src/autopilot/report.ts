@@ -24,7 +24,7 @@ export interface AutopilotReportData {
 
 const TRACKED_EMPTY_HEADING = "Cale: turn off inventory tracking in Miva for these (tracked stock is used up):";
 
-function appBaseUrl(): string {
+export function appBaseUrl(): string {
   const configured = process.env.APP_BASE_URL;
   if (configured) return configured.replace(/\/+$/, "");
   return `http://localhost:${process.env.PORT || 3000}`;

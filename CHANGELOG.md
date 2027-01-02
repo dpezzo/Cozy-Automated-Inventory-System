@@ -2,6 +2,11 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2027-01-02 - Autopilot: daily "it is off" email and a "checker stalled" warning
+
+- **Daily email while Autopilot is off.** If Autopilot has been switched on before but is now **Off**, the hub emails the admins once each morning (after 7:00 AM Eastern) saying so, what stops while it is off, and how to turn it back on. It sends nothing while Autopilot is on, and nothing if Autopilot was never switched on. It uses the same hourly email cap and auto-reply markers as the other Autopilot emails, so it can never loop. If Autopilot is off on purpose, the email is safe to ignore.
+- **"Checker stalled" warning.** While Autopilot is on, the Autopilot page now shows a red notice if the mailbox checker has not run for more than 10 minutes (it normally runs every 2), so a stuck checker is visible instead of silent. The hub now records when the checker last ran, separately from when it last found mail.
+
 ## 2027-01-02 - Autopilot: switching it off now asks first, and an "off" banner shows
 
 - Autopilot was switched to **Off** by accident on 1/1 and nothing was read from the mailbox until it was noticed the next day (Olliix, Volt Heat and Gobi emails sat unprocessed). Choosing **Off** now opens a confirmation window that says what stops (vendor emails are not read, scheduled downloads do not run) and defaults to **Keep Autopilot on**, so a stray click or Enter key cannot turn it off.

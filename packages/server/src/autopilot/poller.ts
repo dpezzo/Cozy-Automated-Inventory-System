@@ -11,13 +11,25 @@ const POLL_INTERVAL_MS = 2 * 60 * 1000;
 export interface PollStatus {
   mailboxConfigured: boolean;
   lastPollAt: string | null;
+  /** When the poller last began a pass, even one that did nothing because Autopilot is off. Goes stale only if the checker is stuck or dead. */
+  lastTickAt: string | null;
+  /** When this server process started, so a brand-new server is not reported as stalled. */
+  startedAt: string;
   lastError: string | null;
   lastHandledCount: number;
   /** When the hourly cap last stopped report emails, or null. */
   reportsPausedAt: string | null;
 }
 
-const status: PollStatus = { mailboxConfigured: false, lastPollAt: null, lastError: null, lastHandledCount: 0, reportsPausedAt: null };
+const status: PollStatus = {
+  mailboxConfigured: false,
+  lastPollAt: null,
+  lastTickAt: null,
+  startedAt: new Date().toISOString(),
+  lastError: null,
+  lastHandledCount: 0,
+  reportsPausedAt: null,
+};
 let running = false;
 
 export function getPollStatus(): PollStatus {
@@ -34,6 +46,7 @@ export function getPollStatus(): PollStatus {
 export async function pollOnce(source: InboxSource | null = defaultSource()): Promise<number> {
   if (running || !source) return 0;
   running = true;
+  status.lastTickAt = new Date().toISOString();
   try {
     if (!(await isFeatureEnabled("autopilot")) || (await getAutopilotMode()) === "off") return 0;
     const sinceIso = await getEnabledSince();
