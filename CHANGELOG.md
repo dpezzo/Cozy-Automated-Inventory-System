@@ -4,7 +4,7 @@ All notable changes to the CozyWinters Olliix inventory reconciliation app are d
 
 ## 2027-01-02 - Autopilot: every mode change now asks for confirmation
 
-- Choosing **any** Autopilot mode now opens a confirmation window that lists what that mode does, not only switching it Off. **Review only** explains that vendor emails are read and checked, scheduled downloads run, reports are emailed and nothing is sent to Miva; **Off** explains what stops. The default button always keeps the current mode, and the confirm button is red for modes that stop work.
+- Choosing **any** Autopilot mode now opens a confirmation window that lists what that mode does, not only switching it Off. **Review only** explains that vendor emails are read and checked, scheduled downloads run, reports are emailed and nothing is sent to Miva; **Off** explains what stops. The default button always keeps the current mode, and the confirm button is color-coded: red for turning Autopilot off, green for switching it on.
 - The modes are now defined in one list that builds both the radio buttons and the confirmation windows, and the page will not compile if a mode is added without its confirmation text. A future full-automation mode gets its own window the same way, with no extra wiring.
 
 ## 2027-01-02 - Autopilot: daily "it is off" email and a "checker stalled" warning

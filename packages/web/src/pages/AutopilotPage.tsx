@@ -32,8 +32,8 @@ interface ModeInfo {
   confirmLabel: string;
   /** Cancel button text while this mode is the current one. */
   keepLabel: string;
-  /** Red confirm button for modes that stop work or (later) act on their own. */
-  danger: boolean;
+  /** Confirm button color: red ("danger") for modes that stop work or, later, act on their own; green ("go") for switching on a safe mode. */
+  tone: "danger" | "go";
   savedMessage: string;
 }
 
@@ -52,7 +52,7 @@ const MODES: Record<AutopilotMode, ModeInfo> = {
     note: () => "Turning it back on picks up the emails that arrived in the meantime.",
     confirmLabel: "Turn Autopilot off",
     keepLabel: "Keep Autopilot off",
-    danger: true,
+    tone: "danger",
     savedMessage: "Autopilot is off.",
   },
   review: {
@@ -69,11 +69,16 @@ const MODES: Record<AutopilotMode, ModeInfo> = {
     note: (from) => (from === "off" ? "Emails that arrived while Autopilot was off are picked up on the next check." : null),
     confirmLabel: "Switch to Review only",
     keepLabel: "Keep Review only",
-    danger: false,
+    tone: "go",
     savedMessage: "Autopilot is reviewing and reporting only.",
   },
 };
 const MODE_KEYS = Object.keys(MODES) as AutopilotMode[];
+/** Fixed colors (not the theme's red and green, which turn pale in dark mode) so white text stays readable in both themes. */
+const CONFIRM_BUTTON_STYLE: Record<ModeInfo["tone"], { background: string; borderColor: string; color: string }> = {
+  danger: { background: "#b3261e", borderColor: "#b3261e", color: "#fff" },
+  go: { background: "#15803d", borderColor: "#15803d", color: "#fff" },
+};
 
 export default function AutopilotPage() {
   const { user } = useAuth();
@@ -426,7 +431,7 @@ export default function AutopilotPage() {
             <button
               type="button"
               onClick={confirmMode}
-              style={MODES[pendingMode].danger ? { background: "var(--red)", borderColor: "var(--red)", color: "#fff" } : undefined}
+              style={CONFIRM_BUTTON_STYLE[MODES[pendingMode].tone]}
             >
               {MODES[pendingMode].confirmLabel}
             </button>
