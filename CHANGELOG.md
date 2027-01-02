@@ -2,6 +2,12 @@
 
 All notable changes to the CozyWinters Olliix inventory reconciliation app are documented here, newest first. This is a living document — updated as part of each significant change going forward, not just at release time.
 
+## 2027-01-02 - Autopilot: switching it off now asks first, and an "off" banner shows
+
+- Autopilot was switched to **Off** by accident on 1/1 and nothing was read from the mailbox until it was noticed the next day (Olliix, Volt Heat and Gobi emails sat unprocessed). Choosing **Off** now opens a confirmation window that says what stops (vendor emails are not read, scheduled downloads do not run) and defaults to **Keep Autopilot on**, so a stray click or Enter key cannot turn it off.
+- While Autopilot is off, a red banner at the top of the Autopilot page says so and how to turn it back on.
+- Turning it back on is unchanged (one click, no prompt), and the emails that arrived while it was off are picked up on the next check.
+
 ## 2027-01-01 - Autopilot ignores the quarterly price comparison emails
 
 - The Volt Heat and Warm & Safe **price comparison** emails go to the inventory address every quarter. Autopilot was opening the spreadsheet as if it were an inventory file and logging a "Rejected: could not be read" row (with a misleading "Occunomix file" message). Any email whose subject contains "Price Comparison" is now **ignored quietly**: no run, no reply, no rejected row. Inventory emails are unaffected. No database change.

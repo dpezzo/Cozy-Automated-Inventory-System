@@ -4,6 +4,7 @@ import { Inbox } from "lucide-react";
 import { api, type AutopilotSettings, type AutopilotBrakeLimits } from "../api";
 import { useAuth } from "../AuthContext";
 import { InstructionsCard } from "../components/InstructionsCard";
+import { EditModal } from "../components/EditModal";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { friendlyError } from "../lib/errors";
 import { formatEastern } from "../lib/format";
@@ -28,6 +29,7 @@ export default function AutopilotPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [confirmOff, setConfirmOff] = useState(false);
 
   function adopt(next: AutopilotSettings) {
     setSettings(next);
@@ -81,6 +83,11 @@ export default function AutopilotPage() {
 
   const disabled = !isAdmin || settings === null || saving;
 
+  function turnOff() {
+    setConfirmOff(false);
+    void save({ mode: "off" }, "Autopilot is off.");
+  }
+
   return (
     <div>
       <div className="page-header">
@@ -114,6 +121,16 @@ export default function AutopilotPage() {
         </div>
       )}
 
+      {settings && settings.featureEnabled && settings.mode === "off" && (
+        <div
+          role="alert"
+          className="card"
+          style={{ borderColor: "var(--red)", background: "var(--red-soft)", color: "var(--red)", fontWeight: 600 }}
+        >
+          Autopilot is OFF. Vendor emails are not being read and scheduled downloads are not running. Choose "Review only" under Mode to turn it back on.
+        </div>
+      )}
+
       {settings && (
         <>
           <div className="card">
@@ -124,7 +141,7 @@ export default function AutopilotPage() {
                 name="autopilot-mode"
                 checked={settings.mode === "off"}
                 disabled={disabled}
-                onChange={() => void save({ mode: "off" }, "Autopilot is off.")}
+                onChange={() => setConfirmOff(true)}
               />
               Off
             </label>
@@ -317,6 +334,26 @@ export default function AutopilotPage() {
             )}
           </div>
         </>
+      )}
+      {confirmOff && (
+        <EditModal title="Turn Autopilot off?" onClose={() => setConfirmOff(false)} width={520}>
+          <p>While Autopilot is off:</p>
+          <ul style={{ marginTop: 0 }}>
+            <li>Vendor emails are not read, so no file is checked or reported.</li>
+            <li>Scheduled downloads (such as K&amp;H) do not run.</li>
+          </ul>
+          <p style={{ fontSize: 13, color: "var(--muted)" }}>
+            Turning it back on picks up the emails that arrived in the meantime. This change is recorded in the audit log.
+          </p>
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <button type="button" autoFocus onClick={() => setConfirmOff(false)}>
+              Keep Autopilot on
+            </button>
+            <button type="button" onClick={turnOff} style={{ background: "var(--red)", borderColor: "var(--red)", color: "#fff" }}>
+              Turn Autopilot off
+            </button>
+          </div>
+        </EditModal>
       )}
     </div>
   );
