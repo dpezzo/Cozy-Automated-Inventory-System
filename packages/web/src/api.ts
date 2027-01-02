@@ -198,7 +198,7 @@ export const api = {
     request<FeatureFlags>("/admin/features", { method: "PUT", body: JSON.stringify(patch) }),
   getAutopilot: () => request<AutopilotSettings>("/admin/autopilot"),
   setAutopilot: (patch: {
-    mode?: "off" | "review";
+    mode?: AutopilotMode;
     holdMinutes?: number;
     brakeLimits?: AutopilotBrakeLimits;
     downloadTime?: string;
@@ -351,9 +351,12 @@ export interface AutopilotMessageDto {
   createdAt: string;
 }
 
+/** Every Autopilot mode. Adding one here makes the Autopilot page refuse to compile until it has its own confirmation text. */
+export type AutopilotMode = "off" | "review";
+
 export interface AutopilotSettings {
   featureEnabled: boolean;
-  mode: "off" | "review";
+  mode: AutopilotMode;
   holdMinutes: number;
   /** Eastern time, HH:MM. */
   downloadTime: string;

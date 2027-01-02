@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Inbox } from "lucide-react";
-import { api, type AutopilotSettings, type AutopilotBrakeLimits } from "../api";
+import { api, type AutopilotSettings, type AutopilotBrakeLimits, type AutopilotMode } from "../api";
 import { useAuth } from "../AuthContext";
 import { InstructionsCard } from "../components/InstructionsCard";
 import { EditModal } from "../components/EditModal";
@@ -18,6 +18,63 @@ const OUTCOME_LABEL: Record<string, string> = {
   FAILED: "Failed",
 };
 
+interface ModeInfo {
+  /** Shown next to the radio button. */
+  label: string;
+  /** Extra words after the label on the radio button. */
+  description: string;
+  dialogTitle: string;
+  /** Lead-in sentence above the bullet list in the confirmation window. */
+  intro: string;
+  effects: string[];
+  /** A line under the list; gets the mode being left. */
+  note: (from: AutopilotMode) => string | null;
+  confirmLabel: string;
+  /** Cancel button text while this mode is the current one. */
+  keepLabel: string;
+  /** Red confirm button for modes that stop work or (later) act on their own. */
+  danger: boolean;
+  savedMessage: string;
+}
+
+/**
+ * One entry per Autopilot mode, in the order shown. Changing to ANY mode opens a confirmation window built from its entry.
+ * Typed as a Record over every mode, so a new mode (such as full automation) cannot be added without writing its own
+ * confirmation text here; it would not compile.
+ */
+const MODES: Record<AutopilotMode, ModeInfo> = {
+  off: {
+    label: "Off",
+    description: "",
+    dialogTitle: "Turn Autopilot off?",
+    intro: "While Autopilot is off:",
+    effects: ["Vendor emails are not read, so no file is checked or reported.", "Scheduled downloads (such as K&H) do not run."],
+    note: () => "Turning it back on picks up the emails that arrived in the meantime.",
+    confirmLabel: "Turn Autopilot off",
+    keepLabel: "Keep Autopilot off",
+    danger: true,
+    savedMessage: "Autopilot is off.",
+  },
+  review: {
+    label: "Review only",
+    description: "reads the mailbox, runs scheduled downloads and reports; sends nothing to Miva",
+    dialogTitle: "Switch Autopilot to Review only?",
+    intro: "In Review only mode:",
+    effects: [
+      "Vendor emails sent to the inventory mailbox are read and checked against Miva.",
+      "Scheduled downloads (such as K&H) run each morning.",
+      "Reports are emailed to the admins.",
+      "Nothing is sent to Miva.",
+    ],
+    note: (from) => (from === "off" ? "Emails that arrived while Autopilot was off are picked up on the next check." : null),
+    confirmLabel: "Switch to Review only",
+    keepLabel: "Keep Review only",
+    danger: false,
+    savedMessage: "Autopilot is reviewing and reporting only.",
+  },
+};
+const MODE_KEYS = Object.keys(MODES) as AutopilotMode[];
+
 export default function AutopilotPage() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
@@ -29,7 +86,7 @@ export default function AutopilotPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
-  const [confirmOff, setConfirmOff] = useState(false);
+  const [pendingMode, setPendingMode] = useState<AutopilotMode | null>(null);
 
   function adopt(next: AutopilotSettings) {
     setSettings(next);
@@ -94,9 +151,11 @@ export default function AutopilotPage() {
     lastTick !== null &&
     Date.now() - Date.parse(lastTick) > STALLED_AFTER_MS;
 
-  function turnOff() {
-    setConfirmOff(false);
-    void save({ mode: "off" }, "Autopilot is off.");
+  function confirmMode() {
+    if (!pendingMode) return;
+    const target = pendingMode;
+    setPendingMode(null);
+    void save({ mode: target }, MODES[target].savedMessage);
   }
 
   return (
@@ -156,26 +215,19 @@ export default function AutopilotPage() {
         <>
           <div className="card">
             <h3>Mode</h3>
-            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input
-                type="radio"
-                name="autopilot-mode"
-                checked={settings.mode === "off"}
-                disabled={disabled}
-                onChange={() => setConfirmOff(true)}
-              />
-              Off
-            </label>
-            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input
-                type="radio"
-                name="autopilot-mode"
-                checked={settings.mode === "review"}
-                disabled={disabled}
-                onChange={() => void save({ mode: "review" }, "Autopilot is reviewing and reporting only.")}
-              />
-              Review only (reads the mailbox, runs scheduled downloads and reports; sends nothing to Miva)
-            </label>
+            {MODE_KEYS.map((key) => (
+              <label key={key} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <input
+                  type="radio"
+                  name="autopilot-mode"
+                  checked={settings.mode === key}
+                  disabled={disabled}
+                  onChange={() => setPendingMode(key)}
+                />
+                {MODES[key].label}
+                {MODES[key].description ? ` (${MODES[key].description})` : ""}
+              </label>
+            ))}
             <p style={{ fontSize: 13, color: "var(--muted)", marginTop: 8 }}>
               Mailbox: {settings.poller.mailboxConfigured ? "connected settings found" : "not set up on this server (AUTOPILOT_IMAP_USER / AUTOPILOT_IMAP_PASSWORD missing)"}.{" "}
               {settings.poller.lastPollAt ? `Last check: ${formatEastern(settings.poller.lastPollAt)}${settings.poller.lastError ? `, with an error: ${settings.poller.lastError}` : ""}.` : "Not checked yet since the server started."}
@@ -356,22 +408,27 @@ export default function AutopilotPage() {
           </div>
         </>
       )}
-      {confirmOff && (
-        <EditModal title="Turn Autopilot off?" onClose={() => setConfirmOff(false)} width={520}>
-          <p>While Autopilot is off:</p>
+      {pendingMode && settings && (
+        <EditModal title={MODES[pendingMode].dialogTitle} onClose={() => setPendingMode(null)} width={520}>
+          <p>{MODES[pendingMode].intro}</p>
           <ul style={{ marginTop: 0 }}>
-            <li>Vendor emails are not read, so no file is checked or reported.</li>
-            <li>Scheduled downloads (such as K&amp;H) do not run.</li>
+            {MODES[pendingMode].effects.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
           </ul>
           <p style={{ fontSize: 13, color: "var(--muted)" }}>
-            Turning it back on picks up the emails that arrived in the meantime. This change is recorded in the audit log.
+            {MODES[pendingMode].note(settings.mode) ? `${MODES[pendingMode].note(settings.mode)} ` : ""}This change is recorded in the audit log.
           </p>
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-            <button type="button" autoFocus onClick={() => setConfirmOff(false)}>
-              Keep Autopilot on
+            <button type="button" autoFocus onClick={() => setPendingMode(null)}>
+              {MODES[settings.mode].keepLabel}
             </button>
-            <button type="button" onClick={turnOff} style={{ background: "var(--red)", borderColor: "var(--red)", color: "#fff" }}>
-              Turn Autopilot off
+            <button
+              type="button"
+              onClick={confirmMode}
+              style={MODES[pendingMode].danger ? { background: "var(--red)", borderColor: "var(--red)", color: "#fff" } : undefined}
+            >
+              {MODES[pendingMode].confirmLabel}
             </button>
           </div>
         </EditModal>
